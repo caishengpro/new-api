@@ -34,7 +34,8 @@ func init() {
 			{
 				Action:         SupplierActionBind,
 				LabelKey:       "Bind supplier accounts",
-				DescriptionKey: "Bind approved accounts to relay channels.",
+				DescriptionKey: "Bind approved accounts to relay channels and issue supplier tokens.",
+				DefaultRoles:   []string{BuiltInRoleAdmin},
 			},
 		},
 	})
