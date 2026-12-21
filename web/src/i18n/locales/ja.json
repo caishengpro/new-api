@@ -7833,6 +7833,27 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V 4",
-    "Zoom": "ズーム"
+    "Zoom": "ズーム",
+    "Supplier Accounts": "サプライヤーアカウント",
+    "Import API keys": "API キーをインポート",
+    "One API key per line, or paste a JSON envelope": "1 行に 1 つの API キー、または JSON を貼り付け",
+    "Import": "インポート",
+    "Supplier API tokens": "サプライヤー API トークン",
+    "Create token": "トークンを作成",
+    "My accounts": "自分のアカウント",
+    "Delete supplier account": "サプライヤーアカウントを削除",
+    "Delete supplier API token": "サプライヤー API トークンを削除",
+    "Supplier accounts imported": "サプライヤーアカウントをインポートしました",
+    "Supplier API token created": "サプライヤー API トークンを作成しました",
+    "Supplier account deleted": "サプライヤーアカウントを削除しました",
+    "Supplier API token deleted": "サプライヤー API トークンを削除しました",
+    "Supplier account review": "サプライヤーアカウントのレビュー",
+    "Supplier account reviewed": "サプライヤーアカウントをレビューしました",
+    "Supplier account bound": "サプライヤーアカウントをバインドしました",
+    "Supplier account unbound": "サプライヤーアカウントのバインドを解除しました",
+    "Owner": "所有者",
+    "Unbind supplier account": "サプライヤーアカウントのバインドを解除",
+    "Approve": "承認",
+    "Reject": "拒否"
   }
 }

@@ -139,6 +139,16 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Radio,
           },
           {
+            title: t('Supplier Accounts'),
+            url: '/supplier/accounts',
+            icon: Key,
+          },
+          {
+            title: t('Supplier account review'),
+            url: '/admin/supplier/accounts',
+            icon: ClipboardList,
+          },
+          {
             title: t('Models'),
             url: '/models/metadata',
             icon: Box,

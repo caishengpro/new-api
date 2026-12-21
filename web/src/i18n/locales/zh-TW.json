@@ -7833,6 +7833,27 @@
     "Zhipu": "智譜",
     "Zhipu GLM": "智譜GLM",
     "Zhipu V4": "智譜 V4",
-    "Zoom": "縮放"
+    "Zoom": "縮放",
+    "Supplier Accounts": "供應商帳號",
+    "Import API keys": "匯入 API Key",
+    "One API key per line, or paste a JSON envelope": "每行一個 API Key，或貼上 JSON 批次資料",
+    "Import": "匯入",
+    "Supplier API tokens": "供應商 API 權杖",
+    "Create token": "建立權杖",
+    "My accounts": "我的帳號",
+    "Delete supplier account": "刪除供應商帳號",
+    "Delete supplier API token": "刪除供應商 API 權杖",
+    "Supplier accounts imported": "供應商帳號已匯入",
+    "Supplier API token created": "供應商 API 權杖已建立",
+    "Supplier account deleted": "供應商帳號已刪除",
+    "Supplier API token deleted": "供應商 API 權杖已刪除",
+    "Supplier account review": "供應商帳號審核",
+    "Supplier account reviewed": "供應商帳號已審核",
+    "Supplier account bound": "供應商帳號已綁定",
+    "Supplier account unbound": "供應商帳號已解除綁定",
+    "Owner": "所屬使用者",
+    "Unbind supplier account": "解除綁定供應商帳號",
+    "Approve": "通過",
+    "Reject": "拒絕"
   }
 }

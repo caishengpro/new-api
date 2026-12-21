@@ -7833,6 +7833,27 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Supplier Accounts": "Tài khoản nhà cung cấp",
+    "Import API keys": "Nhập API key",
+    "One API key per line, or paste a JSON envelope": "Mỗi dòng một API key hoặc dán JSON",
+    "Import": "Nhập",
+    "Supplier API tokens": "Token API nhà cung cấp",
+    "Create token": "Tạo token",
+    "My accounts": "Tài khoản của tôi",
+    "Delete supplier account": "Xóa tài khoản nhà cung cấp",
+    "Delete supplier API token": "Xóa token API nhà cung cấp",
+    "Supplier accounts imported": "Đã nhập tài khoản nhà cung cấp",
+    "Supplier API token created": "Đã tạo token API nhà cung cấp",
+    "Supplier account deleted": "Đã xóa tài khoản nhà cung cấp",
+    "Supplier API token deleted": "Đã xóa token API nhà cung cấp",
+    "Supplier account review": "Duyệt tài khoản nhà cung cấp",
+    "Supplier account reviewed": "Đã duyệt tài khoản nhà cung cấp",
+    "Supplier account bound": "Đã liên kết tài khoản nhà cung cấp",
+    "Supplier account unbound": "Đã hủy liên kết tài khoản nhà cung cấp",
+    "Owner": "Chủ sở hữu",
+    "Unbind supplier account": "Hủy liên kết tài khoản nhà cung cấp",
+    "Approve": "Phê duyệt",
+    "Reject": "Từ chối"
   }
 }

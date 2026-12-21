@@ -7833,6 +7833,27 @@
     "Zhipu": "智谱",
     "Zhipu GLM": "智谱GLM",
     "Zhipu V4": "智谱 V4",
-    "Zoom": "缩放"
+    "Zoom": "缩放",
+    "Supplier Accounts": "供应商账号",
+    "Import API keys": "导入 API Key",
+    "One API key per line, or paste a JSON envelope": "每行一个 API Key，或粘贴 JSON 批量数据",
+    "Import": "导入",
+    "Supplier API tokens": "供应商 API 令牌",
+    "Create token": "创建令牌",
+    "My accounts": "我的账号",
+    "Delete supplier account": "删除供应商账号",
+    "Delete supplier API token": "删除供应商 API 令牌",
+    "Supplier accounts imported": "供应商账号已导入",
+    "Supplier API token created": "供应商 API 令牌已创建",
+    "Supplier account deleted": "供应商账号已删除",
+    "Supplier API token deleted": "供应商 API 令牌已删除",
+    "Supplier account review": "供应商账号审核",
+    "Supplier account reviewed": "供应商账号已审核",
+    "Supplier account bound": "供应商账号已绑定",
+    "Supplier account unbound": "供应商账号已解绑",
+    "Owner": "所属用户",
+    "Unbind supplier account": "解绑供应商账号",
+    "Approve": "通过",
+    "Reject": "拒绝"
   }
 }

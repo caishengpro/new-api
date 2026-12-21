@@ -719,6 +719,23 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	if newAPIError != nil {
 		return newAPIError
 	}
+	if channel.GetSetting().SupplierPool {
+		attempted := common.GetContextKeyIntSlice(c, constant.ContextKeySupplierAttemptedAccounts)
+		pick, poolErr := service.PickSupplierAccount(channel.Id, attempted)
+		if poolErr != nil {
+			logger.LogError(c, common.LogText("supplier pool channel #%d has no available account: %s", channel.Id, poolErr.Error()))
+			return types.NewError(poolErr, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+		}
+		key = pick.APIKey
+		existingAttempted := common.GetContextKeyIntSlice(c, constant.ContextKeySupplierAttemptedAccounts)
+		common.SetContextKey(c, constant.ContextKeySupplierAttemptedAccounts, append(existingAttempted, pick.AccountID))
+		common.SetContextKey(c, constant.ContextKeySupplierAccountId, pick.AccountID)
+		channelSetting := channel.GetSetting()
+		if pick.ProxyURL != "" {
+			channelSetting.Proxy = pick.ProxyURL
+		}
+		common.SetContextKey(c, constant.ContextKeyChannelSetting, channelSetting)
+	}
 	if channel.ChannelInfo.IsMultiKey {
 		common.SetContextKey(c, constant.ContextKeyChannelIsMultiKey, true)
 		common.SetContextKey(c, constant.ContextKeyChannelMultiKeyIndex, index)

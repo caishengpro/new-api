@@ -7833,6 +7833,27 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Supplier Accounts": "Аккаунты поставщиков",
+    "Import API keys": "Импорт API-ключей",
+    "One API key per line, or paste a JSON envelope": "Один API-ключ на строку или JSON-пакет",
+    "Import": "Импорт",
+    "Supplier API tokens": "API-токены поставщика",
+    "Create token": "Создать токен",
+    "My accounts": "Мои аккаунты",
+    "Delete supplier account": "Удалить аккаунт поставщика",
+    "Delete supplier API token": "Удалить API-токен поставщика",
+    "Supplier accounts imported": "Аккаунты поставщика импортированы",
+    "Supplier API token created": "API-токен поставщика создан",
+    "Supplier account deleted": "Аккаунт поставщика удалён",
+    "Supplier API token deleted": "API-токен поставщика удалён",
+    "Supplier account review": "Проверка аккаунтов поставщиков",
+    "Supplier account reviewed": "Аккаунт поставщика проверен",
+    "Supplier account bound": "Аккаунт поставщика привязан",
+    "Supplier account unbound": "Аккаунт поставщика отвязан",
+    "Owner": "Владелец",
+    "Unbind supplier account": "Отвязать аккаунт поставщика",
+    "Approve": "Одобрить",
+    "Reject": "Отклонить"
   }
 }

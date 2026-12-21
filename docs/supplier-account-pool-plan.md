@@ -634,3 +634,90 @@ HTTP 和 WebSocket 两条都要覆盖。
   - 多厂商供货表单、JSON 模板、开放 API、自定义代理、TPM/RPM、折扣。
 - `shandian.fast`
   - 每个服务实例独立代理、连接健康和部署状态、Account Bundle Base64。
+## 15. 开源参考与 MVP 落地
+
+已确认这 5 个商业站本身没有公开源码，主要是自研或商业运营系统。为避免从零试错，按模块借鉴成熟开源实现：
+
+- `Wei-Shaw/sub2api`
+  - 借鉴点：OAuth PKCE、state 校验、token 刷新并发保护、账号冷却、粘性会话、多平台账号池。
+  - 参考文档：DeepWiki `5.7 OAuth Workflows`，源码入口 `backend/internal/pkg/oauth/oauth.go`、`backend/internal/repository/claude_oauth_service.go`、`backend/internal/service/token_refresh_service.go`。
+- `Wei-Shaw/claude-relay-service`
+  - 借鉴点：Claude OAuth 添加账号、多账号轮换、HTTP/SOCKS5 代理、账号健康状态。
+- `Gululu8023/muxrelay`
+  - 借鉴点：每账号独立代理、额度/健康调度、四种选号策略、安全重试、管理员 API。
+- `0xlin888/lxauto`
+  - 借鉴点：量序自动上号插件的 `email + refresh_token` JSON 提交格式、缺口监测、批次查询。
+- `Fsouth/ag-proxy-tools`
+  - 借鉴点：Antigravity 多账号导入、邮箱去重、额度监控、429/503 冷却、账号封禁逻辑。
+
+### 当前实现的第一刀（MVP）
+
+已实现的范围是：
+
+1. 供应商专用 token 鉴权，不能访问推理接口和普通用户 token 接口。
+2. API Key 文本/JSON 批量导入。
+3. 供应商只能查看和删除自己的账号。
+4. 管理员审核账号，审核通过后绑定到指定 channel。
+5. `supplier_pool` channel 在转发时按账号选号，并使用该账号的 key 和代理。
+6. 429/503 失败进入冷却，401/403 标记为 invalid。
+7. 普通 channel 行为不变。
+
+当前未实现的范围：
+
+- Claude OAuth、套餐识别、用量同步。
+- 文件上传、ZIP、Account Bundle Base64。
+- 供应商专用登录页。
+- 结算、折扣、收益统计。
+
+### 关键接口
+
+供应商端：
+
+- `GET /api/supplier/config`
+- `GET /api/supplier/accounts`
+- `GET /api/supplier/accounts/:id`
+- `DELETE /api/supplier/accounts/:id`
+- `POST /api/supplier/import/api-keys`
+- `GET /api/supplier/tokens`
+- `POST /api/supplier/tokens`
+- `DELETE /api/supplier/tokens/:id`
+
+管理端：
+
+- `GET /api/admin/supplier/accounts`
+- `POST /api/admin/supplier/accounts/:id/review`
+- `POST /api/admin/supplier/accounts/:id/bind`
+- `DELETE /api/admin/supplier/accounts/:id/bind`
+
+### 统一 JSON 导入示例
+
+```json
+{
+  "version": 1,
+  "vendor": "openai",
+  "default": {
+    "group": "default",
+    "proxy_url": "http://user:pass@203.0.113.10:8080",
+    "models": ["gpt-5"]
+  },
+  "accounts": [
+    {
+      "name": "supplier-key-01",
+      "api_key": "sk-..."
+    }
+  ]
+}
+```
+
+纯文本导入按行读取，每行一个 key；可选第二列为代理 URL。
+
+### 验收标准
+
+1. 供应商 token 不能调用 `/v1/*`、`/api/token/*`、`/api/channel/*`。
+2. 普通用户 token 不能调用 `/api/supplier/*`。
+3. 重复导入同一个 key 不会产生重复账号。
+4. 新账号进入 `pending`，管理员审核前不参与转发。
+5. 管理员绑定后，上游看到的是供应商账号 key，不是 channel 占位 key。
+6. 供应商账号配置了代理时，实际请求走该代理。
+7. 429/503 后账号冷却，重试换其他账号；401/403 后账号失效。
+8. 三数据库迁移和重复启动通过。

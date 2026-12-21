@@ -7833,6 +7833,27 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Supplier Accounts": "Supplier Accounts",
+    "Import API keys": "Import API keys",
+    "One API key per line, or paste a JSON envelope": "One API key per line, or paste a JSON envelope",
+    "Import": "Import",
+    "Supplier API tokens": "Supplier API tokens",
+    "Create token": "Create token",
+    "My accounts": "My accounts",
+    "Delete supplier account": "Delete supplier account",
+    "Delete supplier API token": "Delete supplier API token",
+    "Supplier accounts imported": "Supplier accounts imported",
+    "Supplier API token created": "Supplier API token created",
+    "Supplier account deleted": "Supplier account deleted",
+    "Supplier API token deleted": "Supplier API token deleted",
+    "Supplier account review": "Supplier account review",
+    "Supplier account reviewed": "Supplier account reviewed",
+    "Supplier account bound": "Supplier account bound",
+    "Supplier account unbound": "Supplier account unbound",
+    "Owner": "Owner",
+    "Unbind supplier account": "Unbind supplier account",
+    "Approve": "Approve",
+    "Reject": "Reject"
   }
 }
