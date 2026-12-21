@@ -11,7 +11,7 @@ import (
 
 func registerSupplierRoutes(apiRouter *gin.RouterGroup) {
 	supplierRoute := apiRouter.Group("/supplier")
-	supplierRoute.Use(middleware.SupplierAuth())
+	supplierRoute.Use(middleware.SupplierPortalAuth())
 	{
 		supplierRoute.GET("/config", controller.GetSupplierConfig)
 		supplierRoute.GET("/accounts", controller.ListSupplierAccounts)

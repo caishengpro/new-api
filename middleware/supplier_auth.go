@@ -11,6 +11,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// SupplierPortalAuth accepts either a browser dashboard credential or a
+// supplier API token. The dashboard credential is what the self-service page
+// sends; sok_ tokens are for suppliers' own OpenAPI clients.
+func SupplierPortalAuth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if ok && strings.HasPrefix(strings.TrimSpace(raw), "sok_") {
+			SupplierAuth()(c)
+			return
+		}
+		UserAuth()(c)
+	}
+}
+
 func SupplierAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
