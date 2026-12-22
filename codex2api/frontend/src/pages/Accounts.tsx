@@ -2793,10 +2793,13 @@ export default function Accounts() {
     }, controller.signal);
     return {
       accounts: accountsResponse.accounts ?? [],
-      total: accountsResponse.total,
-      page: accountsResponse.page,
-      summary: accountsResponse.summary,
-      facets: accountsResponse.facets,
+      total: accountsResponse.total ?? 0,
+      page: accountsResponse.page ?? 1,
+      summary: accountsResponse.summary ?? null,
+      facets: {
+        tags: accountsResponse.facets?.tags ?? [],
+        email_domains: accountsResponse.facets?.email_domains ?? [],
+      },
       snapshotAt: accountsResponse.snapshot_at,
       statsState: accountsResponse.stats_state,
       disabledSorts: accountsResponse.disabled_sorts ?? [],

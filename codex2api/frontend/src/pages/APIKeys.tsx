@@ -451,7 +451,7 @@ export default function APIKeys() {
       api.getPromptFilterNewAPIBindings().catch(() => ({ bindings: [] as PromptFilterNewAPIBinding[] })),
     ]);
     return {
-      keys: keysResponse.keys ?? [],
+      keys: keysResponse?.keys ?? [],
       groups: groupsResponse.groups ?? [],
       modelOptions: modelsResponse.models ?? [],
       grokModelOptions: modelsResponse.grok_models ?? [],
