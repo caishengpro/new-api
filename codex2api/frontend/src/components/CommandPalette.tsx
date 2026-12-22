@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTheme } from '../hooks/useTheme'
+import { getAdminRole, getTeamPermissions, type TeamPermissionKey } from '../api'
 import { filterCommandItems, type CommandSearchItem } from '../lib/commandPaletteSearch'
 import { cn } from '@/lib/utils'
 import { GlideMenu } from '@/components/ui/beautiful'
@@ -65,8 +66,23 @@ export default function CommandPalette({
     const navGroup = isZh ? '页面导航' : 'Navigation'
     const channelGroup = isZh ? '账号渠道直达' : 'Account Channels'
     const actionGroup = isZh ? '快捷操作' : 'Quick Actions'
-
-    return [
+    // 子管理只能看到自己有权限的入口，与侧边栏保持一致（fail-closed）。
+    const isMember = getAdminRole() === 'member'
+    const perms = getTeamPermissions()
+    const memberPaths: Record<string, TeamPermissionKey> = {
+      '/': 'accounts',
+      '/accounts': 'accounts',
+      '/api-keys': 'keys',
+      '/proxies': 'proxies',
+      '/usage': 'usage',
+    }
+    const canEnter = (path: string) => {
+      if (!isMember) return true
+      const base = Object.keys(memberPaths).find((known) => path === known || path.startsWith(`${known}/`))
+      if (!base) return false
+      return perms.includes(memberPaths[base])
+    }
+    const entries: CommandEntry[] = [
       {
         id: 'nav-dashboard',
         label: t('nav.dashboard'),
@@ -299,6 +315,24 @@ export default function CommandPalette({
           }) satisfies CommandEntry,
       ),
     ]
+    if (!isMember) return entries
+    // 命令面板与侧边栏同源：没权限的页面入口一律不出现，避免子管理点进 403 页面。
+    const entryPathById: Record<string, string> = {
+      'nav-dashboard': '/',
+      'nav-accounts': '/accounts',
+      'nav-api-keys': '/api-keys',
+      'nav-proxies': '/proxies',
+      'nav-usage': '/usage',
+      'nav-docs': '/docs',
+    }
+    return entries.filter((entry) => {
+      if (entry.id.startsWith('channel-')) return canEnter(`/accounts/${entry.id.slice('channel-'.length)}`)
+      // 只有导航类条目受权限约束；主题、语言等通用操作对所有角色都可用。
+      if (!entry.id.startsWith('nav-')) return true
+      const path = entryPathById[entry.id]
+      if (!path) return false
+      return canEnter(path)
+    })
   }, [colorTheme, i18n.language, isZh, navigate, onClose, onToggleLang, setColorTheme, t, theme, toggle])
 
   const filtered = useMemo(() => filterCommandItems(items, query), [items, query])

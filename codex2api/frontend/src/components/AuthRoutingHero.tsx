@@ -116,9 +116,12 @@ const CHANNEL_NODES: ChannelNodeSpec[] = [
 interface AuthRoutingHeroProps {
   siteName: string
   logoSrc: string
+  /** 点击中央 Hub 图标时触发：默认隐藏主管理员登录入口，由此按需展开。 */
+  onHubClick?: () => void
+  hubExpanded?: boolean
 }
 
-export default function AuthRoutingHero({ siteName, logoSrc }: AuthRoutingHeroProps) {
+export default function AuthRoutingHero({ siteName, logoSrc, onHubClick, hubExpanded }: AuthRoutingHeroProps) {
   return (
     <div
       className="relative mx-auto mb-3 aspect-[580/236] w-full max-w-[540px] select-none"
@@ -336,13 +339,30 @@ export default function AuthRoutingHero({ siteName, logoSrc }: AuthRoutingHeroPr
           aria-hidden
           className="pointer-events-none absolute inset-x-2 -bottom-2 h-6 rounded-[20px] bg-gradient-to-r from-sky-400/25 via-emerald-400/20 to-violet-500/25 blur-sm dark:from-cyan-400/30 dark:via-emerald-400/22 dark:to-fuchsia-500/30"
         />
-        <div className="auth-glass-hub relative flex size-[76px] items-center justify-center rounded-[22px] p-2 sm:size-[90px] sm:rounded-[26px] sm:p-2.5">
-          <img
-            src={logoSrc}
-            alt={siteName}
-            className="relative z-10 size-full rounded-[15px] object-cover shadow-sm sm:rounded-[18px]"
-          />
-        </div>
+        {onHubClick ? (
+          <button
+            type="button"
+            onClick={onHubClick}
+            aria-expanded={Boolean(hubExpanded)}
+            aria-label={siteName}
+            title={siteName}
+            className="auth-glass-hub relative flex size-[76px] cursor-pointer items-center justify-center rounded-[22px] p-2 transition-transform duration-300 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:size-[90px] sm:rounded-[26px] sm:p-2.5"
+          >
+            <img
+              src={logoSrc}
+              alt=""
+              className="relative z-10 size-full rounded-[15px] object-cover shadow-sm sm:rounded-[18px]"
+            />
+          </button>
+        ) : (
+          <div className="auth-glass-hub relative flex size-[76px] items-center justify-center rounded-[22px] p-2 sm:size-[90px] sm:rounded-[26px] sm:p-2.5">
+            <img
+              src={logoSrc}
+              alt={siteName}
+              className="relative z-10 size-full rounded-[15px] object-cover shadow-sm sm:rounded-[18px]"
+            />
+          </div>
+        )}
       </div>
     </div>
   )

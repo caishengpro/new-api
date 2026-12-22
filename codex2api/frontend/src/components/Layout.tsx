@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Users, Activity, Settings, Server, Globe, BookOpen, KeyRound, Image as ImageIcon, ShieldAlert, ChevronLeft, Palette, Sun, Moon, LogOut, Menu, X, CircleDollarSign, Braces, FlaskConical, RadioTower, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { api, resetAdminAuthState } from '../api'
+import { TEAM_AUTH_CHANGED_EVENT, api, getAdminRole, getTeamPermissions, logoutAdmin, type TeamPermissionKey } from '../api'
 import { isBrandingVideo, useBranding } from '../branding'
 import { useVersionCheck } from '../hooks/useVersionCheck'
 import { buildVersionLabel } from '../lib/buildVersion'
@@ -49,6 +49,7 @@ const navDefs: NavDef[] = [
   { to: '/api-keys', labelKey: 'nav.apiKeys', icon: <KeyRound className="size-[17px] shrink-0" />, group: 'assets' },
   { to: '/proxies', labelKey: 'nav.proxies', icon: <Globe className="size-[17px] shrink-0" />, group: 'assets' },
   { to: '/model-pricing', labelKey: 'nav.modelPricing', icon: <CircleDollarSign className="size-[17px] shrink-0" />, group: 'assets' },
+  { to: '/teams', labelKey: 'nav.team', icon: <Users className="size-[17px] shrink-0" />, group: 'assets' },
 
   { to: '/images/studio', labelKey: 'nav.images', icon: <ImageIcon className="size-[17px] shrink-0" />, group: 'tools', activePrefix: '/images' },
   { to: '/intelligence-check', labelKey: 'nav.intelligenceCheck', icon: <FlaskConical className="size-[17px] shrink-0" />, group: 'tools' },
@@ -64,10 +65,6 @@ const navDefs: NavDef[] = [
 // Explicit mobile primary order: dashboard → accounts → usage → ops.
 const MOBILE_PRIMARY_PATHS = ['/', '/accounts', '/usage', '/ops/overview'] as const
 const mobilePrimaryPathSet = new Set<string>(MOBILE_PRIMARY_PATHS)
-const mobilePrimaryNav = MOBILE_PRIMARY_PATHS
-  .map((path) => navDefs.find((item) => item.to === path))
-  .filter((item): item is NavDef => Boolean(item))
-const mobileMoreNav = navDefs.filter((item) => !mobilePrimaryPathSet.has(item.to))
 
 export default function Layout({ children }: PropsWithChildren) {
   const location = useLocation()
@@ -97,6 +94,38 @@ export default function Layout({ children }: PropsWithChildren) {
   })
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [isMember, setIsMember] = useState(() => getAdminRole() === 'member')
+  // 子管理可见路径 → 所需权限位。不在表里的路径一律对子管理隐藏（fail-closed），
+  // 否则没权限的页面仍会出现在导航里，点进去只会得到 403。
+  const memberNavPermissions = useMemo<Record<string, TeamPermissionKey>>(() => ({
+    '/accounts': 'accounts',
+    '/proxies': 'proxies',
+    '/api-keys': 'keys',
+    '/usage': 'usage',
+    '/teams': 'sub_admins',
+  }), [])
+  const visibleNavDefs = useMemo(() => {
+    if (!isMember) return navDefs
+    const perms = getTeamPermissions()
+    return navDefs.filter((item) => {
+      // 首页对子管理始终可见：只读 /stats 与自身归属的用量。其余入口一律按权限，未授权即隐藏。
+      if (item.to === '/') return true
+      const required = memberNavPermissions[item.to]
+      if (!required) return false
+      return perms.includes(required)
+    })
+  }, [isMember, memberNavPermissions])
+  const visibleNavGroups = useMemo(() => {
+    if (!isMember) return navGroups
+    const visibleGroups = new Set(visibleNavDefs.map((item) => item.group))
+    return navGroups.filter((group) => visibleGroups.has(group.id))
+  }, [isMember, visibleNavDefs])
+  const memberMobilePrimaryPaths = ['/', '/accounts', '/usage', '/api-keys'] as const
+  const memberMobilePrimaryPathSet = useMemo(() => new Set<string>(memberMobilePrimaryPaths), [])
+  const visibleMobilePrimary = useMemo(() => (isMember ? memberMobilePrimaryPaths : MOBILE_PRIMARY_PATHS)
+    .map((path) => visibleNavDefs.find((item) => item.to === path))
+    .filter((item): item is NavDef => Boolean(item)), [visibleNavDefs, isMember])
+  const visibleMobileMore = useMemo(() => visibleNavDefs.filter((item) => !(isMember ? memberMobilePrimaryPathSet : mobilePrimaryPathSet).has(item.to)), [visibleNavDefs, isMember, memberMobilePrimaryPathSet])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,7 +135,12 @@ export default function Layout({ children }: PropsWithChildren) {
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    const onRoleChange = () => setIsMember(getAdminRole() === 'member')
+    window.addEventListener(TEAM_AUTH_CHANGED_EVENT, onRoleChange)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener(TEAM_AUTH_CHANGED_EVENT, onRoleChange)
+    }
   }, [])
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -334,7 +368,7 @@ export default function Layout({ children }: PropsWithChildren) {
     location.pathname.startsWith('/accounts/')
 
   const mobileMoreActive = useMemo(
-    () => mobileMoreNav.some((item) => isNavActive(item)),
+    () => visibleMobileMore.some((item) => isNavActive(item)),
     [isNavActive],
   )
 
@@ -514,8 +548,8 @@ export default function Layout({ children }: PropsWithChildren) {
               indicatorClassName="rounded-xl"
               className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {navGroups.map((group, groupIndex) => {
-                const groupItems = navDefs.filter((item) => item.group === group.id)
+              {visibleNavGroups.map((group, groupIndex) => {
+                const groupItems = visibleNavDefs.filter((item) => item.group === group.id)
                 return (
                   <div key={group.id} className="flex flex-col gap-0.5">
                     {sidebarCollapsed ? (
@@ -621,7 +655,7 @@ export default function Layout({ children }: PropsWithChildren) {
                   </button>
                 )}
                 <button
-                  onClick={resetAdminAuthState}
+                  onClick={logoutAdmin}
                   className={cn(
                     'flex shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors duration-150',
                     sidebarCollapsed ? 'size-9' : 'size-[30px]',
@@ -696,7 +730,7 @@ export default function Layout({ children }: PropsWithChildren) {
                 </span>
               </button>
               <button
-                onClick={resetAdminAuthState}
+                onClick={logoutAdmin}
                 className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
                 title={t('common.logout')}
                 aria-label={t('common.logout')}
@@ -722,7 +756,7 @@ export default function Layout({ children }: PropsWithChildren) {
         >
           <div className="rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur-[20px] [contain:layout_paint]">
             <div className="grid grid-cols-5 gap-0.5">
-              {mobilePrimaryNav.map((item) => {
+              {visibleMobilePrimary.map((item) => {
                 const active = isNavActive(item)
                 return (
                   <NavLink
@@ -787,7 +821,7 @@ export default function Layout({ children }: PropsWithChildren) {
               </div>
               <div className="max-h-[calc(min(85dvh,640px)-5rem)] overflow-y-auto p-3">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {mobileMoreNav.map((item) => {
+                  {visibleMobileMore.map((item) => {
                     const active = isNavActive(item)
                     return (
                       <NavLink

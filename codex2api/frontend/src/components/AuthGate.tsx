@@ -13,8 +13,17 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  Users,
 } from 'lucide-react'
-import { ADMIN_AUTH_REQUIRED_EVENT, api, getAdminKey, setAdminKey } from '../api'
+import {
+  ADMIN_AUTH_REQUIRED_EVENT,
+  TEAM_AUTH_CHANGED_EVENT,
+  api,
+  getAdminKey,
+  getAdminRole,
+  setAdminKey,
+  setAdminRole,
+} from '../api'
 import { useBranding } from '../branding'
 import AuthGatewayBackdrop from './AuthGatewayBackdrop'
 import AuthRoutingHero from './AuthRoutingHero'
@@ -442,8 +451,13 @@ export default function AuthGate({ children }: PropsWithChildren) {
   const logoSrc = siteLogo || defaultLogo
 
   const [status, setStatus] = useState<AuthStatus>('checking')
+  // 默认只给子管理登录：主管理员入口由点击中央 Hub 图标展开，避免子代理误入。
+  const [loginTab, setLoginTab] = useState<'root' | 'member'>('member')
+  const [rootLoginRevealed, setRootLoginRevealed] = useState(false)
   const [inputKey, setInputKey] = useState('')
   const [showKey, setShowKey] = useState(false)
+  const [memberUsername, setMemberUsername] = useState('')
+  const [memberPassword, setMemberPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -473,12 +487,13 @@ export default function AuthGate({ children }: PropsWithChildren) {
     setStatus('setup_review')
   }, [])
 
-  const checkAuth = useCallback(async () => {
+  const checkAuth = useCallback(async (resetTab = false) => {
     try {
       const bsRes = await fetch('/api/admin/bootstrap-status')
       if (bsRes.ok) {
         const bs = (await bsRes.json()) as BootstrapStatusResponse
         if (bs.needs_bootstrap) {
+          setAdminRole('root')
           setBootstrapSetup(bs.setup ?? null)
           if (bs.setup?.service_url) {
             setBsServiceUrl((current) => current || bs.setup?.service_url || browserOrigin())
@@ -491,13 +506,33 @@ export default function AuthGate({ children }: PropsWithChildren) {
         }
       }
 
+      if (getAdminRole() === 'member') {
+        const meRes = await fetch('/api/team/me', { credentials: 'same-origin', cache: 'no-store' })
+        if (meRes.ok) {
+          const me = (await meRes.json().catch(() => ({}))) as { permissions?: string[] }
+          window.localStorage.setItem('team_permissions', JSON.stringify(me.permissions ?? []))
+          setStatus('authenticated')
+          return
+        }
+        window.localStorage.removeItem('team_permissions')
+        setAdminRole('root')
+        setLoginTab('member')
+        setStatus('need_login')
+        return
+      }
+
       const headers: Record<string, string> = {}
       const key = getAdminKey()
       if (key) headers['X-Admin-Key'] = key
       const res = await fetch('/api/admin/health', { headers })
       if (res.status === 401) {
-        // 仅 401 才代表密钥确实无效，此时才清除并要求重新登录
+        // 仅 401 才代表密钥确实无效，此时才清除并要求重新登录。
+        // 只在显式重置时切换标签：30 秒轮询不能把用户正在填写的子管理登录表单切走。
         setAdminKey('')
+        if (resetTab) {
+          setLoginTab('root')
+          setRootLoginRevealed(true)
+        }
         setStatus('need_login')
       } else if (res.status === 503) {
         setStatus('need_bootstrap')
@@ -508,6 +543,7 @@ export default function AuthGate({ children }: PropsWithChildren) {
         if (key) {
           setStatus('authenticated')
         } else {
+          if (resetTab) setLoginTab('root')
           setStatus('need_login')
         }
       } else {
@@ -520,9 +556,10 @@ export default function AuthGate({ children }: PropsWithChildren) {
     } catch {
       // 网络异常（断网、连接中断、标签页休眠唤醒等）不应清除密钥；
       // 有密钥时乐观维持登录态，无密钥则停留登录页。
-      if (getAdminKey()) {
+      if (getAdminRole() === 'member' || getAdminKey()) {
         setStatus('authenticated')
       } else {
+        if (resetTab) setLoginTab('root')
         setStatus('need_login')
       }
     }
@@ -537,23 +574,44 @@ export default function AuthGate({ children }: PropsWithChildren) {
       void checkAuth()
     }, 30000)
 
-    const handleAuthRequired = () => {
-      setError('')
-      setInputKey('')
+    const handleAuthRequired = (event: Event) => {
+      // 子管理会话走 Cookie：不清空正在填写的子管理表单，也不切回主管理员标签。
+      const isMember = getAdminRole() === 'member'
+      const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason
+      if (!isMember) {
+        setError('')
+        setInputKey('')
+        setMemberUsername('')
+        setMemberPassword('')
+      }
+      // 主动退出：回到默认隐藏主管理员入口的子管理登录页。
+      if (reason === 'logout') {
+        setRootLoginRevealed(false)
+        setLoginTab('member')
+        setStatus('need_login')
+        return
+      }
+      void checkAuth(!isMember)
+    }
+
+    const handleTeamAuthChanged = () => {
       void checkAuth()
     }
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === 'admin_auth_reset_at') {
-        handleAuthRequired()
+        // 跨标签页同步的只是「凭据变了」，没有主动退出的语义。
+        handleAuthRequired(new Event(ADMIN_AUTH_REQUIRED_EVENT))
       }
     }
 
     window.addEventListener(ADMIN_AUTH_REQUIRED_EVENT, handleAuthRequired)
+    window.addEventListener(TEAM_AUTH_CHANGED_EVENT, handleTeamAuthChanged)
     window.addEventListener('storage', handleStorage)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener(ADMIN_AUTH_REQUIRED_EVENT, handleAuthRequired)
+      window.removeEventListener(TEAM_AUTH_CHANGED_EVENT, handleTeamAuthChanged)
       window.removeEventListener('storage', handleStorage)
     }
   }, [checkAuth])
@@ -641,6 +699,44 @@ export default function AuthGate({ children }: PropsWithChildren) {
   }, [bootstrapSetup, copy])
 
   const handleLogin = async () => {
+    if (loginTab === 'member') {
+      const password = memberPassword.trim()
+      if (!memberUsername.trim() || !password) {
+        setError(t('auth.agentError'))
+        return
+      }
+      setSubmitting(true)
+      setError('')
+      try {
+        const res = await fetch('/api/team/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: memberUsername.trim(), password }),
+        })
+        if (res.status === 429) {
+          setError(t('auth.agentThrottled'))
+        } else if (!res.ok) {
+          setError(t('auth.agentError'))
+        } else {
+          setAdminKey('')
+          try {
+            const me = (await res.json()) as { permissions?: string[] }
+            setAdminRole('member')
+            window.localStorage.setItem('team_permissions', JSON.stringify(me.permissions ?? []))
+          } catch {
+            setAdminRole('member')
+            window.localStorage.removeItem('team_permissions')
+          }
+          setStatus('authenticated')
+        }
+      } catch {
+        setError(t('auth.agentError'))
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
     if (!inputKey.trim()) {
       setError(t('auth.error'))
       return
@@ -666,6 +762,7 @@ export default function AuthGate({ children }: PropsWithChildren) {
       } else if (!res.ok) {
         setError(copy.loginError)
       } else {
+        setAdminRole('root')
         setAdminKey(inputKey.trim())
         if (shouldShowSetupReview()) {
           await loadSetupReview()
@@ -719,6 +816,7 @@ export default function AuthGate({ children }: PropsWithChildren) {
         setBsError(body.error || copy.errServer)
         return
       }
+      setAdminRole('root')
       setAdminKey(secret)
       if (typeof window !== 'undefined' && serviceUrl) {
         window.localStorage.setItem(SETUP_SERVICE_URL_KEY, serviceUrl)
@@ -1032,9 +1130,23 @@ export default function AuthGate({ children }: PropsWithChildren) {
         <AuthBackdrop />
         <div className="relative z-10 mx-auto w-full max-w-[540px]">
           <div className="mb-6 text-center">
-            <AuthRoutingHero siteName={siteName} logoSrc={logoSrc} />
+            <AuthRoutingHero
+              siteName={siteName}
+              logoSrc={logoSrc}
+              hubExpanded={rootLoginRevealed}
+              onHubClick={() => {
+                setRootLoginRevealed((prev) => {
+                  const next = !prev
+                  setLoginTab(next ? 'root' : 'member')
+                  setError('')
+                  return next
+                })
+              }}
+            />
             <h1 className="text-[28px] font-bold tracking-tight text-foreground">{siteName}</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">{copy.loginSubtitle}</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {loginTab === 'root' ? t('auth.rootLoginSubtitle') : t('auth.agentLoginSubtitle')}
+            </p>
           </div>
 
           <div className="auth-login-card relative mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl p-6 sm:p-7">
@@ -1043,14 +1155,38 @@ export default function AuthGate({ children }: PropsWithChildren) {
               aria-hidden
               className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-sky-400/75 via-50% to-transparent dark:via-cyan-400/80"
             />
+            {rootLoginRevealed && (
+              <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-muted/30 p-1">
+                <button
+                  type="button"
+                  onClick={() => { setLoginTab('root'); setError('') }}
+                  className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${loginTab === 'root' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  <KeyRound className="size-3.5" />
+                  {t('auth.rootLogin')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setLoginTab('member'); setRootLoginRevealed(false); setError('') }}
+                  className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${loginTab === 'member' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  <Users className="size-3.5" />
+                  {t('auth.agentLogin')}
+                </button>
+              </div>
+            )}
             <div className="mb-5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/12 via-primary/10 to-violet-500/14 text-primary ring-1 ring-primary/15">
-                  <KeyRound className="size-4" />
+                  {loginTab === 'root' ? <KeyRound className="size-4" /> : <Users className="size-4" />}
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-foreground">{t('settings.adminSecret')}</div>
-                  <div className="font-mono text-[11px] text-muted-foreground">ADMIN_SECRET</div>
+                  <div className="text-sm font-semibold text-foreground">
+                    {loginTab === 'root' ? t('settings.adminSecret') : t('auth.agentLogin')}
+                  </div>
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {loginTab === 'root' ? 'ADMIN_SECRET' : t('auth.teamRoleMember')}
+                  </div>
                 </div>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/70 px-2.5 py-1 font-mono text-[10.5px] font-medium text-muted-foreground backdrop-blur-sm">
@@ -1059,6 +1195,49 @@ export default function AuthGate({ children }: PropsWithChildren) {
               </span>
             </div>
             <div className="space-y-4">
+              {loginTab === 'member' ? (
+                <>
+                  <div className="relative">
+                    <Users
+                      aria-hidden
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/75"
+                    />
+                    <input
+                      type="text"
+                      value={memberUsername}
+                      onChange={(e) => { setMemberUsername(e.target.value); setError('') }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void handleLogin() }}
+                      placeholder={t('auth.agentUsername')}
+                      autoComplete="username"
+                      autoFocus
+                      className="h-11 w-full rounded-xl border border-input bg-background/80 pl-10 pr-4 text-[15px] outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/15"
+                    />
+                  </div>
+                  <div className="relative">
+                    <KeyRound
+                      aria-hidden
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/75"
+                    />
+                    <input
+                      type={showKey ? 'text' : 'password'}
+                      value={memberPassword}
+                      onChange={(e) => { setMemberPassword(e.target.value); setError('') }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void handleLogin() }}
+                      placeholder={t('auth.agentPassword')}
+                      autoComplete="current-password"
+                      className="h-11 w-full rounded-xl border border-input bg-background/80 pl-10 pr-10 text-[15px] outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/15"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowKey((prev) => !prev)}
+                      aria-label={showKey ? 'Hide secret' : 'Show secret'}
+                      className="absolute right-2.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground/80 transition-colors hover:bg-muted/70 hover:text-foreground"
+                    >
+                      {showKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </>
+              ) : (
               <div className="relative">
                 <KeyRound
                   aria-hidden
@@ -1082,6 +1261,7 @@ export default function AuthGate({ children }: PropsWithChildren) {
                   {showKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
+              )}
 
               {error && (
                 <div className="rounded-lg border border-red-500/20 bg-red-500/8 px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400">

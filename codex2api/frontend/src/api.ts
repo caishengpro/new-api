@@ -192,6 +192,38 @@ export function setRequestTimeoutMessageResolver(resolver: () => string): void {
 }
 export const ADMIN_AUTH_REQUIRED_EVENT = 'codex2api:admin-auth-required'
 const ADMIN_AUTH_RESET_KEY = 'admin_auth_reset_at'
+export const TEAM_AUTH_CHANGED_EVENT = 'codex2api:team-auth-changed'
+
+export type AdminRole = 'root' | 'member'
+
+// 子管理会话通过 HttpOnly Cookie 传递；localStorage 中只记录角色用于 UI 导航裁剪。
+export function getAdminRole(): AdminRole {
+  return typeof window !== 'undefined' && window.localStorage.getItem('admin_role') === 'member'
+    ? 'member'
+    : 'root'
+}
+
+export function setAdminRole(role: AdminRole) {
+  if (typeof window === 'undefined') return
+  if (role === 'member') {
+    window.localStorage.setItem('admin_role', 'member')
+  } else {
+    window.localStorage.removeItem('admin_role')
+  }
+  window.localStorage.removeItem('team_permissions')
+  window.dispatchEvent(new Event(TEAM_AUTH_CHANGED_EVENT))
+}
+
+export function getTeamPermissions(): TeamPermissionKey[] {
+  if (typeof window === 'undefined' || getAdminRole() !== 'member') return ALL_TEAM_PERMISSIONS
+  try {
+    const raw = window.localStorage.getItem('team_permissions')
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? (parsed as TeamPermissionKey[]) : []
+  } catch {
+    return []
+  }
+}
 
 export function getAdminKey(): string {
   return localStorage.getItem('admin_key') ?? ''
@@ -210,9 +242,32 @@ export function setAdminKey(key: string) {
 }
 
 export function resetAdminAuthState() {
+  // 子管理会话走 Cookie：单个端点返回 401 不代表会话失效（例如该端点对子管理
+  // 不可见），直接降级为 root 会把子管理踢回主管理员登录页。保留 member 身份，
+  // 由 AuthGate 重新探测 /api/team/me 决定是否真的退出。
+  if (getAdminRole() === 'member') {
+    window.dispatchEvent(new Event(ADMIN_AUTH_REQUIRED_EVENT))
+    return
+  }
   clearAdminKey()
+  setAdminRole('root')
   localStorage.setItem(ADMIN_AUTH_RESET_KEY, String(Date.now()))
   window.dispatchEvent(new Event(ADMIN_AUTH_REQUIRED_EVENT))
+}
+
+// logoutAdmin 是用户主动点「退出登录」：必须真的清掉凭据并退出。
+// 与 resetAdminAuthState（请求 401 时的被动重置）分开，避免子管理点退出没反应。
+// 事件带 reason=logout，登录页据此回到默认隐藏的子管理入口，而不是弹出主管理员表单。
+export function logoutAdmin() {
+  const wasMember = getAdminRole() === 'member'
+  clearAdminKey()
+  // setAdminRole 会清 admin_role / team_permissions 并广播 TEAM_AUTH_CHANGED_EVENT。
+  setAdminRole('root')
+  if (wasMember) {
+    void fetch('/api/team/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }).catch(() => {})
+  }
+  localStorage.setItem(ADMIN_AUTH_RESET_KEY, String(Date.now()))
+  window.dispatchEvent(new CustomEvent(ADMIN_AUTH_REQUIRED_EVENT, { detail: { reason: 'logout' } }))
 }
 
 // RequestInit 扩展:timeoutMs 可选,开启后到时自动 abort 请求。
@@ -254,7 +309,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers.set('Content-Type', 'application/json')
   }
 
-  const adminKey = getAdminKey()
+  // 子管理会话一律走 HttpOnly Cookie，不附加 Root 管理密钥头。
+  const adminKey = getAdminRole() === 'root' ? getAdminKey() : ''
   if (adminKey) {
     headers.set('X-Admin-Key', adminKey)
   }
@@ -299,7 +355,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     return undefined as T
   }
   const text = await res.text()
-  return (text ? JSON.parse(text) : undefined) as T
+  return (text ? JSON.parse(text) : {}) as T
 }
 
 async function requestPublic<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -650,6 +706,24 @@ export interface IPGeoDatabaseStatus {
 export interface IPGeoDatabaseUpdateResult extends IPGeoDatabaseStatus {
   updated: boolean
   message: string
+}
+
+export type TeamPermissionKey = 'accounts' | 'proxies' | 'keys' | 'usage' | 'sub_admins'
+export const ALL_TEAM_PERMISSIONS: TeamPermissionKey[] = ['accounts', 'proxies', 'keys', 'usage', 'sub_admins']
+
+export interface TeamMemberView {
+  id: number
+  username: string
+  display_name: string
+  enabled: boolean
+  permissions: TeamPermissionKey[]
+  parent_id?: number | null
+  account_count: number
+  proxy_count: number
+  key_count: number
+  total_requests: number
+  total_tokens: number
+  created_at: string
 }
 
 export const api = {
@@ -1325,6 +1399,13 @@ export const api = {
   },
   updateAccountCredit: (id: number, data: { credit_enabled: boolean; credit_skip_usage_window: boolean }) =>
     request<MessageResponse>(`/accounts/${id}/credit`, { method: 'PATCH', body: JSON.stringify(data) }),
+  getTeamMe: () => request<{ role: 'member'; member_id: number; username: string; display_name: string }>('/api/team/me', { credentials: 'same-origin' }),
+  listTeamMembers: () => request<{ members: TeamMemberView[] }>('/teams'),
+  createTeamMember: (data: { username: string; password: string; display_name?: string; enabled?: boolean; permissions?: TeamPermissionKey[] }) =>
+    request<{ member: TeamMemberView }>('/teams', { method: 'POST', body: JSON.stringify(data) }),
+  updateTeamMember: (id: number, data: { display_name?: string; password?: string; enabled?: boolean; permissions?: TeamPermissionKey[] }) =>
+    request<{ ok: boolean }>(`/teams/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteTeamMember: (id: number) => request<{ ok: boolean }>(`/teams/${id}`, { method: 'DELETE' }),
   getHealth: (options?: { timeoutMs?: number }) => request<HealthResponse>('/health', options),
   getPromptFilterNewAPIBindings: () =>
     request<PromptFilterNewAPIBindingsResponse>('/prompt-filter/newapi-bindings'),
