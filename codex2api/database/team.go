@@ -511,14 +511,20 @@ func (db *DB) SetAccountsTeamMember(ctx context.Context, ids []int64, memberID *
 	if len(ids) == 0 {
 		return nil
 	}
+	// 占位符按 SQL 出现顺序编号：team_member_id 在 WHERE 之前，所以归属必须是第一个参数。
+	// 归属值写成 nil 或 int64，不传指针：驱动对 *int64 的处理不一致。
+	var owner any
+	if memberID != nil {
+		owner = *memberID
+	}
 	args := make([]any, 0, len(ids)+1)
+	args = append(args, owner)
 	placeholders := make([]string, 0, len(ids))
 	for _, id := range ids {
 		args = append(args, id)
 		placeholders = append(placeholders, db.ph(len(args)))
 	}
-	args = append(args, memberID)
-	query := fmt.Sprintf(`UPDATE accounts SET team_member_id = %s WHERE id IN (%s)`, db.ph(len(args)), strings.Join(placeholders, ", "))
+	query := fmt.Sprintf(`UPDATE accounts SET team_member_id = %s WHERE id IN (%s)`, db.ph(1), strings.Join(placeholders, ", "))
 	_, err := db.conn.ExecContext(ctx, query, args...)
 	return err
 }

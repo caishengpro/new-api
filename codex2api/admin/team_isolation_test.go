@@ -224,6 +224,65 @@ func TestTeamIsolationEndToEnd(t *testing.T) {
 	equal(t, accountB, listB.Accounts[0].ID)
 }
 
+// 账号 ID 与子管理 ID 属于两套独立自增序列，创建时可能恰好相等而掩盖错绑。
+// 这里先让两套序列错开，再确认新账号归属的是登录者本人，不是某个同号 ID。
+func TestTeamAccountOwnershipIgnoresIDCollision(t *testing.T) {
+	r, db, _ := newTeamTestHarness(t)
+	ctx := context.Background()
+	rootHeaders := map[string]string{"X-Admin-Key": "root-test-secret"}
+
+	// 先建账号与子管理，把两个序列都推高，随后它们的下一个 ID 才可能重合。
+	rec := teamTestRequest(t, r, http.MethodPost, "/api/admin/accounts", map[string]any{
+		"name": "root-account", "refresh_token": "rt-root-seed-unique",
+	}, rootHeaders)
+	equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	for _, name := range []string{"owner-a", "owner-b", "owner-c"} {
+		rec = teamTestRequest(t, r, http.MethodPost, "/api/admin/teams", map[string]any{
+			"username": name, "password": "long-secure-password-123",
+			"permissions": []string{"accounts"},
+		}, rootHeaders)
+		equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	}
+
+	member, err := db.GetTeamMemberByUsername(ctx, "owner-c")
+	must(t, err)
+	client := &teamClient{t: t, r: r, cookies: map[string]*http.Cookie{}}
+	rec = teamTestRequest(t, r, http.MethodPost, "/api/team/login", map[string]string{
+		"username": "owner-c", "password": "long-secure-password-123",
+	}, nil)
+	equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	for _, cookie := range rec.Result().Cookies() {
+		client.cookies[cookie.Name] = cookie
+	}
+
+	rec = client.do(http.MethodPost, "/api/admin/accounts", map[string]any{
+		"name": "owned-account", "refresh_token": "rt-owned-by-c-unique",
+	}, nil)
+	equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var created struct {
+		CreatedIDs []int64 `json:"created_ids"`
+	}
+	must(t, json.Unmarshal(rec.Body.Bytes(), &created))
+	length(t, created.CreatedIDs, 1)
+
+	owner, err := db.GetAssetTeamMemberID(ctx, "accounts", created.CreatedIDs[0])
+	must(t, err)
+	assertTrue(t, owner.Valid, "新账号必须属于创建者")
+	equal(t, member.ID, owner.Int64)
+
+	// 错绑会让别的供应商看到并管理这个账号，列表必须只对自己可见。
+	rec = client.do(http.MethodGet, "/api/admin/accounts", nil, nil)
+	equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var list struct {
+		Accounts []struct {
+			ID int64 `json:"id"`
+		} `json:"accounts"`
+	}
+	must(t, json.Unmarshal(rec.Body.Bytes(), &list))
+	length(t, list.Accounts, 1)
+	equal(t, created.CreatedIDs[0], list.Accounts[0].ID)
+}
+
 func TestTeamEmptyListResponses(t *testing.T) {
 	r, _, _ := newTeamTestHarness(t)
 	rootHeaders := map[string]string{"X-Admin-Key": "root-test-secret"}
