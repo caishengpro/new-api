@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"strconv"
@@ -17,6 +18,45 @@ type supplierImportRequest struct {
 	Content string `json:"content"`
 }
 
+type supplierOnboardRequest struct {
+	Vendor           string   `json:"vendor"`
+	CredentialType   string   `json:"credential_type"`
+	Name             string   `json:"name"`
+	APIKey           string   `json:"api_key"`
+	RefreshToken     string   `json:"refresh_token"`
+	SessionKey       string   `json:"session_key"`
+	Email            string   `json:"email"`
+	ProxyURL         string   `json:"proxy_url"`
+	Group            string   `json:"group"`
+	Models           []string `json:"models"`
+	SubscriptionTier string   `json:"subscription_tier"`
+}
+
+type supplierOAuthStartRequest struct {
+	ProxyURL string   `json:"proxy_url"`
+	Name     string   `json:"name"`
+	Group    string   `json:"group"`
+	Models   []string `json:"models"`
+}
+
+type supplierOAuthCompleteRequest struct {
+	State    string   `json:"state"`
+	Callback string   `json:"callback"`
+	Code     string   `json:"code"`
+	ProxyURL string   `json:"proxy_url"`
+	Name     string   `json:"name"`
+	Group    string   `json:"group"`
+	Models   []string `json:"models"`
+}
+
+type supplierUpdateAccountRequest struct {
+	Name             string   `json:"name"`
+	ProxyURL         string   `json:"proxy_url"`
+	Group            string   `json:"group"`
+	Models           []string `json:"models"`
+	SubscriptionTier string   `json:"subscription_tier"`
+}
+
 type supplierCreateTokenRequest struct {
 	Name     string `json:"name"`
 	AllowIPs string `json:"allow_ips"`
@@ -26,12 +66,15 @@ type supplierCreateTokenRequest struct {
 type supplierReviewRequest struct {
 	Action    string `json:"action"`
 	ChannelID int    `json:"channel_id"`
+	Note      string `json:"note"`
 }
 
 func GetSupplierConfig(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
-		"vendors":       []string{"openai", "anthropic", "gemini", "openrouter", "bedrock", "azure"},
-		"import_format": "plain API keys, JSON array, or supplier JSON envelope",
+		"vendors":          []string{"openai", "anthropic", "gemini", "openrouter", "bedrock", "azure"},
+		"methods":          []string{"api_key", "oauth", "session", "json_import", "file_import", "bundle_import"},
+		"credential_types": []string{model.SupplierCredentialTypeAPIKey, model.SupplierCredentialTypeOAuth, model.SupplierCredentialTypeSession},
+		"import_format":    "plain API keys, JSON array, or supplier JSON envelope",
 	})
 }
 
@@ -88,9 +131,17 @@ func ImportSupplierAccounts(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	_, success, failed := createSupplierAccountsFromImport(c, input)
+	common.ApiSuccess(c, gin.H{
+		"success_count": success,
+		"failed_count":  failed,
+	})
+}
+
+func createSupplierAccountsFromImport(c *gin.Context, input service.SupplierImportInput) ([]service.SupplierImportItemResult, int, int) {
 	vendor := strings.ToLower(strings.TrimSpace(input.Vendor))
 	if vendor == "" {
-		vendor = model.SupplierCredentialTypeAPIKey
+		vendor = "openai"
 	}
 	ownerID := c.GetInt("id")
 	now := common.GetTimestamp()
@@ -173,20 +224,11 @@ func ImportSupplierAccounts(c *gin.Context) {
 		batch.Success++
 		results = append(results, service.SupplierImportItemResult{Name: name, Status: "created"})
 	}
-	resultJSON, err := common.Marshal(results)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	if resultJSON, err := common.Marshal(results); err == nil {
+		batch.ResultJSON = string(resultJSON)
+		_ = model.CreateSupplierBatch(batch)
 	}
-	batch.ResultJSON = string(resultJSON)
-	if err := model.CreateSupplierBatch(batch); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	common.ApiSuccess(c, common.NewMessage("Supplier accounts imported", map[string]any{
-		"success": batch.Success,
-		"failed":  batch.Failed,
-	}))
+	return results, batch.Success, batch.Failed
 }
 
 func isDuplicateSupplierAccount(err error) bool {
@@ -195,6 +237,212 @@ func isDuplicateSupplierAccount(err error) bool {
 	}
 	message := strings.ToLower(err.Error())
 	return strings.Contains(message, "unique") || strings.Contains(message, "duplicate")
+}
+
+func CreateSupplierAccount(c *gin.Context) {
+	var req supplierOnboardRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	vendor := strings.ToLower(strings.TrimSpace(req.Vendor))
+	if vendor == "" {
+		vendor = "openai"
+	}
+	credentialType := strings.ToLower(strings.TrimSpace(req.CredentialType))
+	if credentialType == "" {
+		credentialType = model.SupplierCredentialTypeAPIKey
+	}
+	if credentialType != model.SupplierCredentialTypeAPIKey &&
+		credentialType != model.SupplierCredentialTypeOAuth &&
+		credentialType != model.SupplierCredentialTypeSession {
+		c.Status(http.StatusBadRequest)
+		common.ApiErrorMsg(c, "unsupported credential type")
+		return
+	}
+	credential := ""
+	switch credentialType {
+	case model.SupplierCredentialTypeAPIKey:
+		credential = service.NormalizeSupplierAPIKey(req.APIKey)
+	case model.SupplierCredentialTypeOAuth:
+		credential = strings.TrimSpace(req.RefreshToken)
+	case model.SupplierCredentialTypeSession:
+		credential = strings.TrimSpace(req.SessionKey)
+	}
+	if credential == "" {
+		c.Status(http.StatusBadRequest)
+		common.ApiErrorMsg(c, "credential is required")
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = strings.TrimSpace(req.Email)
+	}
+	if name == "" {
+		name = "supplier-" + vendor
+	}
+	proxyCipher, err := model.EncryptSupplierSecret(strings.TrimSpace(req.ProxyURL))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	credentialCipher, err := model.EncryptSupplierSecret(credential)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	identity := service.SupplierAccountIdentity(vendor+":"+credentialType, credential)
+	if strings.TrimSpace(req.Email) != "" {
+		identity = service.SupplierAccountIdentity(vendor+":"+credentialType, strings.ToLower(strings.TrimSpace(req.Email)))
+	}
+	group := strings.TrimSpace(req.Group)
+	if group == "" {
+		group = "default"
+	}
+	account := &model.SupplierAccount{
+		OwnerUserId:      c.GetInt("id"),
+		CredentialType:   credentialType,
+		Vendor:           vendor,
+		Name:             name,
+		IdentityKey:      identity,
+		SubscriptionTier: strings.TrimSpace(req.SubscriptionTier),
+		Status:           model.SupplierAccountStatusPending,
+		ReviewStatus:     model.SupplierReviewStatusPending,
+		Models:           strings.Join(req.Models, ","),
+		Group:            group,
+		ProxyURL:         proxyCipher,
+		CredentialCipher: credentialCipher,
+		CreatedAt:        common.GetTimestamp(),
+		UpdatedAt:        common.GetTimestamp(),
+	}
+	if err := model.CreateSupplierAccount(account); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, account.Public())
+}
+
+func UpdateSupplierAccount(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var req supplierUpdateAccountRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	updates := map[string]any{"updated_at": common.GetTimestamp()}
+	if value := strings.TrimSpace(req.Name); value != "" {
+		updates["name"] = value
+	}
+	if _, present := c.Request.URL.Query()["proxy_url"]; present || strings.TrimSpace(req.ProxyURL) != "" {
+		proxyCipher, err := model.EncryptSupplierSecret(strings.TrimSpace(req.ProxyURL))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		updates["proxy_url"] = proxyCipher
+	}
+	if value := strings.TrimSpace(req.Group); value != "" {
+		updates["group"] = value
+	}
+	if len(req.Models) > 0 {
+		updates["models"] = strings.Join(req.Models, ",")
+	}
+	if value := strings.TrimSpace(req.SubscriptionTier); value != "" {
+		updates["subscription_tier"] = value
+	}
+	if err := model.UpdateSupplierAccount(c.GetInt("id"), id, updates); err != nil {
+		if errors.Is(err, model.ErrSupplierAccountNotFound) {
+			c.Status(http.StatusNotFound)
+		}
+		common.ApiError(c, err)
+		return
+	}
+	account, err := model.GetSupplierAccount(c.GetInt("id"), id)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, account.Public())
+}
+
+func StartSupplierOAuth(c *gin.Context) {
+	var req supplierOAuthStartRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	session, err := service.StartSupplierOAuth(c.GetInt("id"), req.ProxyURL, req.Name, req.Group, req.Models)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, session)
+}
+
+func CompleteSupplierOAuth(c *gin.Context) {
+	var req supplierOAuthCompleteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := service.CompleteSupplierOAuthPKCE(
+		c.GetInt("id"),
+		strings.TrimSpace(req.State),
+		strings.TrimSpace(req.Callback),
+		"",
+		req.ProxyURL,
+		req.Name,
+		req.Group,
+		req.Models,
+	)
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, result)
+}
+
+func ImportSupplierBatches(c *gin.Context) {
+	var req supplierImportRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	content := strings.TrimSpace(req.Content)
+	if strings.HasPrefix(content, "!BUNDLE!") {
+		decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(strings.TrimPrefix(content, "!BUNDLE!")))
+		if err != nil {
+			c.Status(http.StatusBadRequest)
+			common.ApiErrorMsg(c, "invalid account bundle")
+			return
+		}
+		content = string(decoded)
+	}
+	input, err := service.ParseSupplierImportFlexible(content)
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		common.ApiError(c, err)
+		return
+	}
+	_, success, failed := createSupplierAccountsFromImport(c, input)
+	common.ApiSuccess(c, gin.H{
+		"success_count": success,
+		"failed_count":  failed,
+	})
+}
+
+func ListSupplierBatches(c *gin.Context) {
+	batches, err := model.ListSupplierBatches(c.GetInt("id"), 50)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, batches)
 }
 
 func ListSupplierTokens(c *gin.Context) {
@@ -266,7 +514,11 @@ func AdminListSupplierAccounts(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"items": accounts, "total": total})
+	public := make([]model.SupplierAccount, 0, len(accounts))
+	for i := range accounts {
+		public = append(public, accounts[i].Public())
+	}
+	common.ApiSuccess(c, gin.H{"items": public, "total": total})
 }
 
 func AdminReviewSupplierAccount(c *gin.Context) {
@@ -283,7 +535,7 @@ func AdminReviewSupplierAccount(c *gin.Context) {
 	updates := map[string]any{
 		"reviewed_by": c.GetInt("id"),
 		"reviewed_at": common.GetTimestamp(),
-		"review_note": "",
+		"review_note": strings.TrimSpace(req.Note),
 		"updated_at":  common.GetTimestamp(),
 	}
 	switch req.Action {

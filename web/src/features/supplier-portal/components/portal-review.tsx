@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -85,6 +86,10 @@ export function PortalReview() {
               <th className='p-2 text-left'>ID</th>
               <th className='p-2 text-left'>{t('Name')}</th>
               <th className='p-2 text-left'>{t('Vendor')}</th>
+              <th className='p-2 text-left'>{t('Credential type')}</th>
+              <th className='p-2 text-left'>{t('Plan')}</th>
+              <th className='p-2 text-left'>{t('Proxy')}</th>
+              <th className='p-2 text-left'>{t('Status')}</th>
               <th className='p-2 text-left'>{t('Owner')}</th>
               <th className='p-2 text-left'>{t('Review')}</th>
               <th className='p-2 text-left'>{t('Bind')}</th>
@@ -96,6 +101,23 @@ export function PortalReview() {
                 <td className='p-2'>{account.id}</td>
                 <td className='p-2'>{account.name}</td>
                 <td className='p-2'>{account.vendor}</td>
+                <td className='p-2'>{account.credential_type}</td>
+                <td className='p-2'>{account.subscription_tier || '-'}</td>
+                <td className='p-2'>
+                  <Badge variant={account.proxy_configured ? 'secondary' : 'outline'}>
+                    {account.proxy_configured ? t('Configured') : t('None')}
+                  </Badge>
+                </td>
+                <td className='p-2'>
+                  <Badge variant={account.status === 'active' ? 'default' : 'outline'}>
+                    {account.status}
+                  </Badge>
+                  {account.last_error && (
+                    <span className='text-muted-foreground block text-xs'>
+                      {account.last_error}
+                    </span>
+                  )}
+                </td>
                 <td className='p-2'>{account.owner_user_id}</td>
                 <td className='p-2'>
                   <span>{account.review_status}</span>

@@ -22,7 +22,9 @@ const (
 	SupplierAccountStatusInvalid  = "invalid"
 	SupplierAccountStatusDisabled = "disabled"
 
-	SupplierCredentialTypeAPIKey = "api_key"
+	SupplierCredentialTypeAPIKey  = "api_key"
+	SupplierCredentialTypeOAuth   = "oauth"
+	SupplierCredentialTypeSession = "session"
 
 	SupplierReviewStatusPending  = "pending"
 	SupplierReviewStatusApproved = "approved"
@@ -42,6 +44,7 @@ type SupplierAccount struct {
 	Vendor              string `json:"vendor" gorm:"type:varchar(64);not null"`
 	Name                string `json:"name" gorm:"type:varchar(128)"`
 	IdentityKey         string `json:"identity_key" gorm:"type:varchar(255);uniqueIndex;not null"`
+	SubscriptionTier    string `json:"subscription_tier" gorm:"type:varchar(32)"`
 	Status              string `json:"status" gorm:"type:varchar(32);not null;index"`
 	ReviewStatus        string `json:"review_status" gorm:"type:varchar(32);not null;index"`
 	ReviewedBy          int    `json:"reviewed_by"`
@@ -53,6 +56,7 @@ type SupplierAccount struct {
 	Models              string `json:"models" gorm:"type:text"`
 	Group               string `json:"group" gorm:"type:varchar(64);default:'default'"`
 	ProxyURL            string `json:"-" gorm:"type:text"`
+	ProxyConfigured     bool   `json:"proxy_configured" gorm:"-"`
 	CredentialCipher    string `json:"-" gorm:"type:text;not null"`
 	LastError           string `json:"last_error" gorm:"type:varchar(512)"`
 	LastCheckedAt       int64  `json:"last_checked_at" gorm:"bigint"`
@@ -82,8 +86,12 @@ func (SupplierPoolAccount) TableName() string {
 
 func (a *SupplierAccount) Public() SupplierAccount {
 	copy := *a
+	hasProxy := copy.ProxyURL != ""
 	copy.CredentialCipher = ""
 	copy.ProxyURL = ""
+	if hasProxy {
+		copy.ProxyConfigured = true
+	}
 	return copy
 }
 
@@ -280,6 +288,15 @@ func DeleteSupplierAccount(ownerUserID, id int) error {
 
 func CreateSupplierBatch(batch *SupplierBatch) error {
 	return DB.Create(batch).Error
+}
+
+func ListSupplierBatches(ownerUserID int, limit int) ([]SupplierBatch, error) {
+	batches := make([]SupplierBatch, 0)
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	err := DB.Where("owner_user_id = ?", ownerUserID).Order("id DESC").Limit(limit).Find(&batches).Error
+	return batches, err
 }
 
 func CreateSupplierAPIToken(token *SupplierAPIToken) error {

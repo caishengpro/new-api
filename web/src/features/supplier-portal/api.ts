@@ -217,6 +217,70 @@ export function importSupplierKeys(content: string) {
   return portalApi.post('/api/supplier/import/api-keys', { content })
 }
 
+export function importSupplierBatch(content: string) {
+  return portalApi.post('/api/supplier/import/batches', { content })
+}
+
+export function listSupplierBatches() {
+  return portalApi.get('/api/supplier/import/batches')
+}
+
+export function createSupplierAccount(data: {
+  vendor: string
+  credential_type: string
+  name?: string
+  api_key?: string
+  refresh_token?: string
+  session_key?: string
+  email?: string
+  proxy_url?: string
+  group?: string
+  models?: string[]
+  subscription_tier?: string
+}) {
+  return portalApi.post('/api/supplier/accounts', data)
+}
+
+export function updateSupplierAccount(
+  id: number,
+  data: {
+    name?: string
+    proxy_url?: string
+    group?: string
+    models?: string[]
+    subscription_tier?: string
+  },
+) {
+  return portalApi.patch(`/api/supplier/accounts/${id}`, data)
+}
+
+export function startSupplierOAuth(data: {
+  proxy_url?: string
+  name?: string
+  group?: string
+  models?: string[]
+}) {
+  return portalApi.post<PortalResponse<SupplierOAuthStart>>('/api/supplier/oauth/start', data)
+}
+
+export function completeSupplierOAuth(data: {
+  state: string
+  callback: string
+  proxy_url?: string
+  name?: string
+  group?: string
+  models?: string[]
+}) {
+  return portalApi.post('/api/supplier/oauth/complete', data)
+}
+
+export type SupplierOAuthStart = {
+  state: string
+  redirect_uri: string
+  auth_url: string
+  expires_at: number
+}
+
 export function listSupplierTokens() {
   return portalApi.get('/api/supplier/tokens')
 }
@@ -262,11 +326,31 @@ export type SupplierPortalAccount = {
   id: number
   name: string
   vendor: string
+  credential_type: string
+  subscription_tier: string
   status: string
   review_status: string
+  review_note: string
+  channel_id: number
+  cooldown_until: number
+  models: string
+  group: string
+  proxy_configured: boolean
+  last_error: string
+  last_checked_at: number
+  created_at: number
+}
+
+export type SupplierBatch = {
+  id: number
+  source_type: string
+  vendor: string
+  total: number
+  success: number
+  failed: number
+  created_at: number
 }
 
 export type SupplierReviewAccount = SupplierPortalAccount & {
   owner_user_id: number
-  channel_id: number
 }
