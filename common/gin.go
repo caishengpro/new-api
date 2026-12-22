@@ -257,15 +257,6 @@ func GetContextKeyInt(c *gin.Context, key constant.ContextKey) int {
 	return c.GetInt(string(key))
 }
 
-func GetContextKeyIntSlice(c *gin.Context, key constant.ContextKey) []int {
-	if value, ok := c.Get(string(key)); ok {
-		if ids, ok := value.([]int); ok {
-			return ids
-		}
-	}
-	return nil
-}
-
 func GetContextKeyBool(c *gin.Context, key constant.ContextKey) bool {
 	return c.GetBool(string(key))
 }

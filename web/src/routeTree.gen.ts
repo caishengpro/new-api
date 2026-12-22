@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as SupplierPortalRouteRouteImport } from './routes/supplier-portal/route'
 import { Route as UserAgreementRouteImport } from './routes/user-agreement'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
 import { Route as authOauthRouteImport } from './routes/(auth)/oauth'
@@ -34,17 +33,6 @@ import { Route as OauthProviderRouteImport } from './routes/oauth/$provider'
 import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
-import { Route as SupplierPortalIndexRouteImport } from './routes/supplier-portal/index'
-import { Route as SupplierPortalAccountsRouteImport } from './routes/supplier-portal/accounts'
-import { Route as SupplierPortalLoginRouteImport } from './routes/supplier-portal/login'
-import { Route as SupplierPortalLogsRouteImport } from './routes/supplier-portal/logs'
-import { Route as SupplierPortalOverviewRouteImport } from './routes/supplier-portal/overview'
-import { Route as SupplierPortalProxyPoolRouteImport } from './routes/supplier-portal/proxy-pool'
-import { Route as SupplierPortalReviewRouteImport } from './routes/supplier-portal/review'
-import { Route as SupplierPortalSettingsRouteImport } from './routes/supplier-portal/settings'
-import { Route as SupplierPortalSettlementRouteImport } from './routes/supplier-portal/settlement'
-import { Route as SupplierPortalTeamRouteImport } from './routes/supplier-portal/team'
-import { Route as SupplierPortalUsageRouteImport } from './routes/supplier-portal/usage'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
@@ -103,11 +91,6 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SupplierPortalRouteRoute = SupplierPortalRouteRouteImport.update({
-  id: '/supplier-portal',
-  path: '/supplier-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserAgreementRoute = UserAgreementRouteImport.update({
@@ -210,62 +193,6 @@ const SetupIndexRoute = SetupIndexRouteImport.update({
   id: '/setup/',
   path: '/setup/',
   getParentRoute: () => rootRouteImport,
-} as any)
-const SupplierPortalIndexRoute = SupplierPortalIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalAccountsRoute = SupplierPortalAccountsRouteImport.update({
-  id: '/accounts',
-  path: '/accounts',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalLoginRoute = SupplierPortalLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalLogsRoute = SupplierPortalLogsRouteImport.update({
-  id: '/logs',
-  path: '/logs',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalOverviewRoute = SupplierPortalOverviewRouteImport.update({
-  id: '/overview',
-  path: '/overview',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalProxyPoolRoute = SupplierPortalProxyPoolRouteImport.update({
-  id: '/proxy-pool',
-  path: '/proxy-pool',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalReviewRoute = SupplierPortalReviewRouteImport.update({
-  id: '/review',
-  path: '/review',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalSettingsRoute = SupplierPortalSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalSettlementRoute =
-  SupplierPortalSettlementRouteImport.update({
-    id: '/settlement',
-    path: '/settlement',
-    getParentRoute: () => SupplierPortalRouteRoute,
-  } as any)
-const SupplierPortalTeamRoute = SupplierPortalTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
-  getParentRoute: () => SupplierPortalRouteRoute,
-} as any)
-const SupplierPortalUsageRoute = SupplierPortalUsageRouteImport.update({
-  id: '/usage',
-  path: '/usage',
-  getParentRoute: () => SupplierPortalRouteRoute,
 } as any)
 const authUserResetRoute = authUserResetRouteImport.update({
   id: '/user/reset',
@@ -511,7 +438,6 @@ const AuthenticatedOauthPluginKeyCallbackRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/supplier-portal': typeof SupplierPortalRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -529,21 +455,10 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
-  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
-  '/supplier-portal/login': typeof SupplierPortalLoginRoute
-  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
-  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
-  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
-  '/supplier-portal/review': typeof SupplierPortalReviewRoute
-  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
-  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
-  '/supplier-portal/team': typeof SupplierPortalTeamRoute
-  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
-  '/supplier-portal/': typeof SupplierPortalIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -604,21 +519,10 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
-  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
-  '/supplier-portal/login': typeof SupplierPortalLoginRoute
-  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
-  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
-  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
-  '/supplier-portal/review': typeof SupplierPortalReviewRoute
-  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
-  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
-  '/supplier-portal/team': typeof SupplierPortalTeamRoute
-  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about': typeof AboutIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
   '/setup': typeof SetupIndexRoute
-  '/supplier-portal': typeof SupplierPortalIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -666,7 +570,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/(auth)': typeof authRouteRouteWithChildren
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/supplier-portal': typeof SupplierPortalRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -684,21 +587,10 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
-  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
-  '/supplier-portal/login': typeof SupplierPortalLoginRoute
-  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
-  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
-  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
-  '/supplier-portal/review': typeof SupplierPortalReviewRoute
-  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
-  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
-  '/supplier-portal/team': typeof SupplierPortalTeamRoute
-  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
-  '/supplier-portal/': typeof SupplierPortalIndexRoute
   '/(auth)/user/reset': typeof authUserResetRoute
   '/_authenticated/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/_authenticated/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -745,7 +637,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/supplier-portal'
     | '/privacy-policy'
     | '/user-agreement'
     | '/system-settings'
@@ -763,21 +654,10 @@ export interface FileRouteTypes {
     | '/503'
     | '/chat2link'
     | '/oauth/$provider'
-    | '/supplier-portal/accounts'
-    | '/supplier-portal/login'
-    | '/supplier-portal/logs'
-    | '/supplier-portal/overview'
-    | '/supplier-portal/proxy-pool'
-    | '/supplier-portal/review'
-    | '/supplier-portal/settings'
-    | '/supplier-portal/settlement'
-    | '/supplier-portal/team'
-    | '/supplier-portal/usage'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
-    | '/supplier-portal/'
     | '/user/reset'
     | '/chat/$chatId'
     | '/dashboard/$section'
@@ -838,21 +718,10 @@ export interface FileRouteTypes {
     | '/503'
     | '/chat2link'
     | '/oauth/$provider'
-    | '/supplier-portal/accounts'
-    | '/supplier-portal/login'
-    | '/supplier-portal/logs'
-    | '/supplier-portal/overview'
-    | '/supplier-portal/proxy-pool'
-    | '/supplier-portal/review'
-    | '/supplier-portal/settings'
-    | '/supplier-portal/settlement'
-    | '/supplier-portal/team'
-    | '/supplier-portal/usage'
     | '/about'
     | '/pricing'
     | '/rankings'
     | '/setup'
-    | '/supplier-portal'
     | '/user/reset'
     | '/chat/$chatId'
     | '/dashboard/$section'
@@ -899,7 +768,6 @@ export interface FileRouteTypes {
     | '/'
     | '/(auth)'
     | '/_authenticated'
-    | '/supplier-portal'
     | '/privacy-policy'
     | '/user-agreement'
     | '/_authenticated/system-settings'
@@ -917,21 +785,10 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/chat2link'
     | '/oauth/$provider'
-    | '/supplier-portal/accounts'
-    | '/supplier-portal/login'
-    | '/supplier-portal/logs'
-    | '/supplier-portal/overview'
-    | '/supplier-portal/proxy-pool'
-    | '/supplier-portal/review'
-    | '/supplier-portal/settings'
-    | '/supplier-portal/settlement'
-    | '/supplier-portal/team'
-    | '/supplier-portal/usage'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
-    | '/supplier-portal/'
     | '/(auth)/user/reset'
     | '/_authenticated/chat/$chatId'
     | '/_authenticated/dashboard/$section'
@@ -979,7 +836,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   authRouteRoute: typeof authRouteRouteWithChildren
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  SupplierPortalRouteRoute: typeof SupplierPortalRouteRouteWithChildren
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   UserAgreementRoute: typeof UserAgreementRoute
   errors401Route: typeof errors401Route
@@ -1023,13 +879,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/supplier-portal': {
-      id: '/supplier-portal'
-      path: '/supplier-portal'
-      fullPath: '/supplier-portal'
-      preLoaderRoute: typeof SupplierPortalRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-agreement': {
@@ -1171,83 +1020,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup/'
       preLoaderRoute: typeof SetupIndexRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/supplier-portal/': {
-      id: '/supplier-portal/'
-      path: '/'
-      fullPath: '/supplier-portal/'
-      preLoaderRoute: typeof SupplierPortalIndexRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/accounts': {
-      id: '/supplier-portal/accounts'
-      path: '/accounts'
-      fullPath: '/supplier-portal/accounts'
-      preLoaderRoute: typeof SupplierPortalAccountsRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/login': {
-      id: '/supplier-portal/login'
-      path: '/login'
-      fullPath: '/supplier-portal/login'
-      preLoaderRoute: typeof SupplierPortalLoginRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/logs': {
-      id: '/supplier-portal/logs'
-      path: '/logs'
-      fullPath: '/supplier-portal/logs'
-      preLoaderRoute: typeof SupplierPortalLogsRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/overview': {
-      id: '/supplier-portal/overview'
-      path: '/overview'
-      fullPath: '/supplier-portal/overview'
-      preLoaderRoute: typeof SupplierPortalOverviewRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/proxy-pool': {
-      id: '/supplier-portal/proxy-pool'
-      path: '/proxy-pool'
-      fullPath: '/supplier-portal/proxy-pool'
-      preLoaderRoute: typeof SupplierPortalProxyPoolRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/review': {
-      id: '/supplier-portal/review'
-      path: '/review'
-      fullPath: '/supplier-portal/review'
-      preLoaderRoute: typeof SupplierPortalReviewRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/settings': {
-      id: '/supplier-portal/settings'
-      path: '/settings'
-      fullPath: '/supplier-portal/settings'
-      preLoaderRoute: typeof SupplierPortalSettingsRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/settlement': {
-      id: '/supplier-portal/settlement'
-      path: '/settlement'
-      fullPath: '/supplier-portal/settlement'
-      preLoaderRoute: typeof SupplierPortalSettlementRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/team': {
-      id: '/supplier-portal/team'
-      path: '/team'
-      fullPath: '/supplier-portal/team'
-      preLoaderRoute: typeof SupplierPortalTeamRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
-    }
-    '/supplier-portal/usage': {
-      id: '/supplier-portal/usage'
-      path: '/usage'
-      fullPath: '/supplier-portal/usage'
-      preLoaderRoute: typeof SupplierPortalUsageRouteImport
-      parentRoute: typeof SupplierPortalRouteRoute
     }
     '/(auth)/user/reset': {
       id: '/(auth)/user/reset'
@@ -1689,42 +1461,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-interface SupplierPortalRouteRouteChildren {
-  SupplierPortalAccountsRoute: typeof SupplierPortalAccountsRoute
-  SupplierPortalLoginRoute: typeof SupplierPortalLoginRoute
-  SupplierPortalLogsRoute: typeof SupplierPortalLogsRoute
-  SupplierPortalOverviewRoute: typeof SupplierPortalOverviewRoute
-  SupplierPortalProxyPoolRoute: typeof SupplierPortalProxyPoolRoute
-  SupplierPortalReviewRoute: typeof SupplierPortalReviewRoute
-  SupplierPortalSettingsRoute: typeof SupplierPortalSettingsRoute
-  SupplierPortalSettlementRoute: typeof SupplierPortalSettlementRoute
-  SupplierPortalTeamRoute: typeof SupplierPortalTeamRoute
-  SupplierPortalUsageRoute: typeof SupplierPortalUsageRoute
-  SupplierPortalIndexRoute: typeof SupplierPortalIndexRoute
-}
-
-const SupplierPortalRouteRouteChildren: SupplierPortalRouteRouteChildren = {
-  SupplierPortalAccountsRoute: SupplierPortalAccountsRoute,
-  SupplierPortalLoginRoute: SupplierPortalLoginRoute,
-  SupplierPortalLogsRoute: SupplierPortalLogsRoute,
-  SupplierPortalOverviewRoute: SupplierPortalOverviewRoute,
-  SupplierPortalProxyPoolRoute: SupplierPortalProxyPoolRoute,
-  SupplierPortalReviewRoute: SupplierPortalReviewRoute,
-  SupplierPortalSettingsRoute: SupplierPortalSettingsRoute,
-  SupplierPortalSettlementRoute: SupplierPortalSettlementRoute,
-  SupplierPortalTeamRoute: SupplierPortalTeamRoute,
-  SupplierPortalUsageRoute: SupplierPortalUsageRoute,
-  SupplierPortalIndexRoute: SupplierPortalIndexRoute,
-}
-
-const SupplierPortalRouteRouteWithChildren =
-  SupplierPortalRouteRoute._addFileChildren(SupplierPortalRouteRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   authRouteRoute: authRouteRouteWithChildren,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  SupplierPortalRouteRoute: SupplierPortalRouteRouteWithChildren,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   UserAgreementRoute: UserAgreementRoute,
   errors401Route: errors401Route,

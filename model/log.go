@@ -708,64 +708,6 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	return sumUsedQuota(logs, startTimestamp, endTimestamp, modelName, tokenName, channel, group)
 }
 
-func applyLogChannelScope(tx *gorm.DB, channelIDs []int) *gorm.DB {
-	if channelIDs == nil {
-		return tx
-	}
-	if len(channelIDs) == 0 {
-		return tx.Where("1 = 0")
-	}
-	return tx.Where("logs.channel_id IN ?", channelIDs)
-}
-
-func SumUserQuotaTokensInRange(userId int, startTimestamp, endTimestamp int64, channelIDs []int) (int, error) {
-	if userId <= 0 {
-		return 0, common.NewMessage("Invalid user ID")
-	}
-	logs := LOG_DB.Table("logs").Where("logs.user_id = ?", userId).Where("logs.type = ?", LogTypeConsume)
-	logs = applyLogChannelScope(logs, channelIDs)
-	if startTimestamp != 0 {
-		logs = logs.Where("logs.created_at >= ?", startTimestamp)
-	}
-	if endTimestamp != 0 {
-		logs = logs.Where("logs.created_at <= ?", endTimestamp)
-	}
-	var tokens int
-	if err := logs.Select("COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0)").Scan(&tokens).Error; err != nil {
-		common.SysError(common.LogText("failed to query supplier token stat: %s", err.Error()))
-		return 0, common.NewMessage("Failed to query statistics")
-	}
-	return tokens, nil
-}
-
-func SumUserQuotaInRange(userId int, startTimestamp, endTimestamp int64, channelIDs []int) (int, error) {
-	if userId <= 0 {
-		return 0, common.NewMessage("Invalid user ID")
-	}
-	logs := LOG_DB.Table("logs").Where("logs.user_id = ?", userId).Where("logs.type = ?", LogTypeConsume)
-	logs = applyLogChannelScope(logs, channelIDs)
-	if startTimestamp != 0 {
-		logs = logs.Where("logs.created_at >= ?", startTimestamp)
-	}
-	if endTimestamp != 0 {
-		logs = logs.Where("logs.created_at <= ?", endTimestamp)
-	}
-	var quota int
-	if err := logs.Select("COALESCE(sum(quota), 0)").Scan(&quota).Error; err != nil {
-		common.SysError(common.LogText("failed to query supplier quota stat: %s", err.Error()))
-		return 0, common.NewMessage("Failed to query statistics")
-	}
-	return quota, nil
-}
-
-func SumUserUsedQuotaInChannels(userId int, startTimestamp, endTimestamp int64, channelIDs []int) (Stat, error) {
-	if userId <= 0 {
-		return Stat{}, common.NewMessage("Invalid user ID")
-	}
-	logs := applyLogChannelScope(LOG_DB.Where("logs.user_id = ?", userId), channelIDs)
-	return sumUsedQuota(logs, startTimestamp, endTimestamp, "", "", 0, "")
-}
-
 func SumUserUsedQuota(userId int, startTimestamp, endTimestamp int64, modelName, tokenName string, channel int, group string) (Stat, error) {
 	if userId <= 0 {
 		return Stat{}, common.NewMessage("Invalid user ID")

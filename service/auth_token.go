@@ -181,10 +181,6 @@ func verifySecurityProof(raw string, identity AuthIdentity, binding Verification
 }
 
 func parseAuthClaims(raw, expectedUse string, key []byte) (*authClaims, error) {
-	expectedAudience := authTokenAudience
-	if expectedUse == supplierPortalTokenUse {
-		expectedAudience = supplierPortalAudience
-	}
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, ErrAuthTokenInvalid
@@ -195,14 +191,14 @@ func parseAuthClaims(raw, expectedUse string, key []byte) (*authClaims, error) {
 			return nil, fmt.Errorf("%w: unexpected signing method", ErrAuthTokenInvalid)
 		}
 		return key, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithLeeway(5*time.Second))
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(authTokenIssuer), jwt.WithAudience(authTokenAudience), jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithLeeway(5*time.Second))
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, ErrAuthTokenExpired
 		}
 		return nil, fmt.Errorf("%w: %v", ErrAuthTokenInvalid, err)
 	}
-	if !parsed.Valid || claims.Issuer != authTokenIssuer || !slices.Contains(claims.Audience, expectedAudience) || claims.TokenUse != expectedUse || claims.ID == "" || claims.IssuedAt == nil || claims.NotBefore == nil {
+	if !parsed.Valid || claims.TokenUse != expectedUse || claims.ID == "" || claims.IssuedAt == nil || claims.NotBefore == nil {
 		return nil, ErrAuthTokenInvalid
 	}
 	return claims, nil
