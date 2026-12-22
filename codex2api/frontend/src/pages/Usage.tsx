@@ -1898,6 +1898,66 @@ export default function Usage() {
           }
         />
 
+        {/* 时间范围切换：跟随页头的渠道切换器，统一控制整页统计与日志区间 */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="inline-flex max-w-full flex-wrap rounded-xl border border-border/70 bg-muted/40 p-0.5 shadow-2xs">
+            {USAGE_TIME_RANGE_OPTIONS.map((key) => {
+              const active = timeRange === key
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setTimeRange(key)
+                    setPage(1)
+                    setShowCustomPopover(false)
+                  }}
+                  className={cn(
+                    'whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-150',
+                    active
+                      ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/60'
+                      : 'text-muted-foreground hover:bg-background/40 hover:text-foreground'
+                  )}
+                >
+                  {key === 'today' ? t('usage.today') : t(`dashboard.timeRange${key.toUpperCase()}`)}
+                </button>
+              )
+            })}
+            <button
+              ref={customChipRef}
+              type="button"
+              aria-expanded={showCustomPopover}
+              title={timeRange === 'custom' && customRange ? `${formatBeijingTime(customRange.start)} → ${formatBeijingTime(customRange.end)}` : t('usage.customRangeTitle')}
+              onClick={() => setShowCustomPopover((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums transition-all duration-150',
+                timeRange === 'custom' || showCustomPopover
+                  ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/60'
+                  : 'text-muted-foreground hover:bg-background/40 hover:text-foreground'
+              )}
+            >
+              <CalendarDays className={cn('size-3.5', (timeRange === 'custom' || showCustomPopover) && 'text-primary')} />
+              {timeRange === 'custom' && customRange
+                ? (formatCustomRangeChipLabel(customRange) || t('usage.customRangeChipApplied'))
+                : t('usage.customRange')}
+            </button>
+          </div>
+          {showCustomPopover && (
+            <UsageDateRangePopover
+              anchorRef={customChipRef}
+              initial={customRange}
+              maxDays={CUSTOM_RANGE_MAX_DAYS}
+              onCancel={() => setShowCustomPopover(false)}
+              onApply={(range) => {
+                setCustomRange(range)
+                setTimeRange('custom')
+                setPage(1)
+                setShowCustomPopover(false)
+              }}
+            />
+          )}
+        </div>
+
         <div key={channel || 'all'} className="space-y-6 animate-channel-switch-in">
         <div className="relative space-y-6">
         {statsOutdatedFailed && (
@@ -2062,62 +2122,41 @@ export default function Usage() {
                     {logsLoading ? t('common.loading') : t('usage.recordsCount', { count: logsTotal })}
                   </span>
                 </div>
-                <div className="inline-flex max-w-full flex-wrap rounded-xl border border-border/70 bg-muted/40 p-0.5 shadow-2xs">
-                  {USAGE_TIME_RANGE_OPTIONS.map((key) => {
-                    const active = timeRange === key
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => {
-                          setTimeRange(key)
-                          setPage(1)
-                          setShowCustomPopover(false)
-                        }}
-                        className={cn(
-                          'whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-150',
-                          active
-                            ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/60'
-                            : 'text-muted-foreground hover:bg-background/40 hover:text-foreground'
-                        )}
-                      >
-                        {key === 'today' ? t('usage.today') : t(`dashboard.timeRange${key.toUpperCase()}`)}
-                      </button>
-                    )
-                  })}
-                  <button
-                    ref={customChipRef}
-                    type="button"
-                    aria-expanded={showCustomPopover}
-                    title={timeRange === 'custom' && customRange ? `${formatBeijingTime(customRange.start)} → ${formatBeijingTime(customRange.end)}` : t('usage.customRangeTitle')}
-                    onClick={() => setShowCustomPopover((v) => !v)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums transition-all duration-150',
-                      timeRange === 'custom' || showCustomPopover
-                        ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/60'
-                        : 'text-muted-foreground hover:bg-background/40 hover:text-foreground'
-                    )}
-                  >
-                    <CalendarDays className={cn('size-3.5', (timeRange === 'custom' || showCustomPopover) && 'text-primary')} />
-                    {timeRange === 'custom' && customRange
-                      ? (formatCustomRangeChipLabel(customRange) || t('usage.customRangeChipApplied'))
-                      : t('usage.customRange')}
-                  </button>
+                {/* 状态快速筛选（紧凑分段胶囊条） */}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-border/65 bg-muted/35 p-1">
+                    {statusFilterOptions.map((option) => {
+                      const active = filterStatus === option.value
+                      return (
+                        <button
+                          key={option.value || 'all'}
+                          type="button"
+                          onClick={() => { setFilterStatus(option.value); setPage(1) }}
+                          className={cn(
+                            'h-7 rounded-lg px-2.5 text-xs font-medium transition-all duration-150',
+                            active
+                              ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/65'
+                              : 'text-muted-foreground hover:bg-background/50 hover:text-foreground',
+                            !active && option.tone,
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {filterStatus && !statusFilterOptions.some((option) => option.value === filterStatus) ? (
+                    <button
+                      type="button"
+                      onClick={() => { setFilterStatus(''); setPage(1) }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/30 bg-primary/8 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/14"
+                      title={t('usage.clearStatusFilter')}
+                    >
+                      HTTP {filterStatus}
+                      <X className="size-3.5" />
+                    </button>
+                  ) : null}
                 </div>
-                {showCustomPopover && (
-                  <UsageDateRangePopover
-                    anchorRef={customChipRef}
-                    initial={customRange}
-                    maxDays={CUSTOM_RANGE_MAX_DAYS}
-                    onCancel={() => setShowCustomPopover(false)}
-                    onApply={(range) => {
-                      setCustomRange(range)
-                      setTimeRange('custom')
-                      setPage(1)
-                      setShowCustomPopover(false)
-                    }}
-                  />
-                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -2215,42 +2254,6 @@ export default function Usage() {
                   {clearing ? t('usage.clearingLogs') : t('usage.clearAllLogs')}
                 </Button>
               </div>
-            </div>
-
-            {/* 状态快速筛选（紧凑分段胶囊条） */}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-border/65 bg-muted/35 p-1">
-                {statusFilterOptions.map((option) => {
-                  const active = filterStatus === option.value
-                  return (
-                    <button
-                      key={option.value || 'all'}
-                      type="button"
-                      onClick={() => { setFilterStatus(option.value); setPage(1) }}
-                      className={cn(
-                        'h-7 rounded-lg px-2.5 text-xs font-medium transition-all duration-150',
-                        active
-                          ? 'bg-background text-foreground shadow-2xs ring-1 ring-border/65'
-                          : 'text-muted-foreground hover:bg-background/50 hover:text-foreground',
-                        !active && option.tone,
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  )
-                })}
-              </div>
-              {filterStatus && !statusFilterOptions.some((option) => option.value === filterStatus) ? (
-                <button
-                  type="button"
-                  onClick={() => { setFilterStatus(''); setPage(1) }}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/30 bg-primary/8 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/14"
-                  title={t('usage.clearStatusFilter')}
-                >
-                  HTTP {filterStatus}
-                  <X className="size-3.5" />
-                </button>
-              ) : null}
             </div>
 
             {/* 错误摘要：不受上方状态按钮影响，便于在各错误类别之间快速切换 */}
