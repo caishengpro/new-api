@@ -24,11 +24,21 @@ func registerSupplierRoutes(apiRouter *gin.RouterGroup) {
 	}
 
 	adminRoute := apiRouter.Group("/admin/supplier")
-	adminRoute.Use(middleware.AdminAuth())
+	adminRoute.Use(middleware.SupplierAdminAuth())
 	{
 		handlePermissionRoute(adminRoute, http.MethodGet, "/accounts", authz.SupplierRead, controller.AdminListSupplierAccounts)
 		handlePermissionRoute(adminRoute, http.MethodPost, "/accounts/:id/review", authz.SupplierReview, controller.AdminReviewSupplierAccount)
 		handlePermissionRoute(adminRoute, http.MethodPost, "/accounts/:id/bind", authz.SupplierBind, controller.AdminBindSupplierAccount)
 		handlePermissionRoute(adminRoute, http.MethodDelete, "/accounts/:id/bind", authz.SupplierBind, controller.AdminUnbindSupplierAccount)
+	}
+}
+
+func registerSupplierPortalAuthRoutes(apiRouter *gin.RouterGroup) {
+	authRoute := apiRouter.Group("/supplier-portal/auth")
+	{
+		authRoute.POST("/login", middleware.DisableCache(), middleware.CriticalRateLimit(), middleware.TurnstileCheck(), middleware.AnonymousRequestBodyLimit(), controller.SupplierPortalLogin)
+		authRoute.POST("/login/verify", middleware.DisableCache(), middleware.CriticalRateLimit(), middleware.AnonymousRequestBodyLimit(), controller.SupplierPortalVerifyLogin)
+		authRoute.POST("/refresh", middleware.SessionCookieOriginGuard(), middleware.DisableCache(), middleware.CriticalRateLimit(), controller.SupplierPortalRefresh)
+		authRoute.POST("/logout", middleware.SessionCookieOriginGuard(), middleware.DisableCache(), middleware.CriticalRateLimit(), controller.SupplierPortalLogout)
 	}
 }

@@ -8,55 +8,60 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
 
-// SupplierPortalAuth accepts either a browser dashboard credential or a
-// supplier API token. The dashboard credential is what the self-service page
-// sends; sok_ tokens are for suppliers' own OpenAPI clients.
+// SupplierPortalAuth accepts only credentials issued by the supplier portal:
+// a portal JWT from the portal browser session or an sok_ supplier API token.
+// Dashboard sessions, dashboard JWTs and personal access tokens are rejected.
 func SupplierPortalAuth() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
-		if ok && strings.HasPrefix(strings.TrimSpace(raw), "sok_") {
-			SupplierAuth()(c)
-			return
-		}
-		UserAuth()(c)
-	}
-}
-
-func SupplierAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
 		raw, ok := strings.CutPrefix(header, "Bearer ")
 		if !ok || strings.TrimSpace(raw) == "" {
-			c.AbortWithStatus(http.StatusUnauthorized)
+			abortSupplierAuth(c, http.StatusUnauthorized)
 			return
 		}
 		raw = strings.TrimSpace(raw)
-		token, err := model.FindSupplierAPITokenByHash(model.HashSupplierToken(raw))
-		if err != nil || token == nil {
-			c.AbortWithStatus(http.StatusUnauthorized)
+		if strings.HasPrefix(raw, "sok_") {
+			authorizeSupplierToken(c, raw)
 			return
 		}
-		if token.Status != model.SupplierTokenStatusActive || (token.ExpiresAt > 0 && token.ExpiresAt < common.GetTimestamp()) {
-			c.AbortWithStatus(http.StatusUnauthorized)
+		identity, err := service.ParseSupplierPortalAccessToken(raw)
+		if err != nil {
+			abortSupplierAuth(c, http.StatusUnauthorized)
 			return
 		}
-		if !supplierIPAllowed(c, token.AllowIPs) {
-			c.AbortWithStatus(http.StatusForbidden)
+		user, err := service.ValidateSupplierPortalIdentity(identity)
+		if err != nil {
+			abortSupplierAuth(c, http.StatusUnauthorized)
 			return
 		}
-		user, err := model.GetUserById(token.OwnerUserId, false)
-		if err != nil || user.Status != common.UserStatusEnabled {
-			c.AbortWithStatus(http.StatusUnauthorized)
-			return
-		}
-		common.SetContextKey(c, constant.ContextKeyUserId, token.OwnerUserId)
-		c.Set("supplier_token_id", token.Id)
-		_ = model.TouchSupplierAPIToken(token.Id, common.GetTimestamp())
+		setSupplierPortalContext(c, user, identity)
 		c.Next()
 	}
+}
+
+func authorizeSupplierToken(c *gin.Context, rawToken string) {
+	token, err := model.FindSupplierAPITokenByHash(model.HashSupplierToken(rawToken))
+	if err != nil || token == nil || token.Status != model.SupplierTokenStatusActive || (token.ExpiresAt > 0 && token.ExpiresAt < common.GetTimestamp()) {
+		abortSupplierAuth(c, http.StatusUnauthorized)
+		return
+	}
+	if !supplierIPAllowed(c, token.AllowIPs) {
+		abortSupplierAuth(c, http.StatusForbidden)
+		return
+	}
+	user, err := model.GetUserById(token.OwnerUserId, false)
+	if err != nil || user.Status != common.UserStatusEnabled {
+		abortSupplierAuth(c, http.StatusUnauthorized)
+		return
+	}
+	common.SetContextKey(c, constant.ContextKeyUserId, token.OwnerUserId)
+	c.Set("supplier_token_id", token.Id)
+	_ = model.TouchSupplierAPIToken(token.Id, common.GetTimestamp())
+	c.Next()
 }
 
 func supplierIPAllowed(c *gin.Context, allowIPs string) bool {
@@ -68,7 +73,7 @@ func supplierIPAllowed(c *gin.Context, allowIPs string) bool {
 	if err != nil {
 		remoteHost = c.ClientIP()
 	}
-	for _, entry := range strings.Split(allowIPs, ",") {
+	for entry := range strings.SplitSeq(allowIPs, ",") {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
 			continue
@@ -81,4 +86,53 @@ func supplierIPAllowed(c *gin.Context, allowIPs string) bool {
 		}
 	}
 	return false
+}
+
+func abortSupplierAuth(c *gin.Context, status int) {
+	c.Header("Cache-Control", "no-store")
+	c.AbortWithStatusJSON(status, gin.H{
+		"success": false,
+		"message": http.StatusText(status),
+	})
+}
+
+// setSupplierPortalContext exposes the portal user through the same context
+// keys the supplier controllers already read, without setting any dashboard
+// auth identity or access-token context.
+func setSupplierPortalContext(c *gin.Context, user *model.UserBase, identity service.AuthIdentity) {
+	c.Set("id", user.Id)
+	c.Set("username", user.Username)
+	c.Set("role", user.Role)
+	c.Set("group", user.Group)
+	c.Set("user_group", user.Group)
+	c.Set("session_id", identity.SessionID)
+	c.Set("auth_version", identity.UserAuthVersion)
+	c.Set("session_version", identity.SessionVersion)
+	user.WriteContext(c)
+}
+
+func SupplierAdminAuth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, ok := service.SupplierPortalBearer(c.GetHeader("Authorization"))
+		if !ok {
+			abortSupplierAuth(c, http.StatusUnauthorized)
+			return
+		}
+		identity, err := service.ParseSupplierPortalAccessToken(raw)
+		if err != nil {
+			abortSupplierAuth(c, http.StatusUnauthorized)
+			return
+		}
+		user, err := service.ValidateSupplierPortalIdentity(identity)
+		if err != nil {
+			abortSupplierAuth(c, http.StatusUnauthorized)
+			return
+		}
+		if user.Role < common.RoleAdminUser {
+			abortSupplierAuth(c, http.StatusForbidden)
+			return
+		}
+		setSupplierPortalContext(c, user, identity)
+		c.Next()
+	}
 }

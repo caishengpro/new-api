@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as SupplierPortalRouteRouteImport } from './routes/supplier-portal/route'
 import { Route as UserAgreementRouteImport } from './routes/user-agreement'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
 import { Route as authOauthRouteImport } from './routes/(auth)/oauth'
@@ -33,6 +34,10 @@ import { Route as OauthProviderRouteImport } from './routes/oauth/$provider'
 import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
+import { Route as SupplierPortalIndexRouteImport } from './routes/supplier-portal/index'
+import { Route as SupplierPortalAccountsRouteImport } from './routes/supplier-portal/accounts'
+import { Route as SupplierPortalLoginRouteImport } from './routes/supplier-portal/login'
+import { Route as SupplierPortalReviewRouteImport } from './routes/supplier-portal/review'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
@@ -57,7 +62,6 @@ import { Route as AuthenticatedUsageLogsAuditRouteImport } from './routes/_authe
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenticated/wallet/index'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
-import { Route as AuthenticatedSupplierAccountsIndexRouteImport } from './routes/_authenticated/supplier/accounts/index'
 import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
 import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
@@ -74,7 +78,6 @@ import { Route as AuthenticatedSystemSettingsSecurityIndexRouteImport } from './
 import { Route as AuthenticatedSystemSettingsSecuritySectionRouteImport } from './routes/_authenticated/system-settings/security/$section'
 import { Route as AuthenticatedSystemSettingsSiteIndexRouteImport } from './routes/_authenticated/system-settings/site/index'
 import { Route as AuthenticatedSystemSettingsSiteSectionRouteImport } from './routes/_authenticated/system-settings/site/$section'
-import { Route as AuthenticatedAdminSupplierAccountsIndexRouteImport } from './routes/_authenticated/admin/supplier/accounts/index'
 import { Route as AuthenticatedOauthPluginKeyCallbackRouteImport } from './routes/_authenticated/oauth/plugin/$key/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -93,6 +96,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupplierPortalRouteRoute = SupplierPortalRouteRouteImport.update({
+  id: '/supplier-portal',
+  path: '/supplier-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserAgreementRoute = UserAgreementRouteImport.update({
@@ -195,6 +203,26 @@ const SetupIndexRoute = SetupIndexRouteImport.update({
   id: '/setup/',
   path: '/setup/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SupplierPortalIndexRoute = SupplierPortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalAccountsRoute = SupplierPortalAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalLoginRoute = SupplierPortalLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalReviewRoute = SupplierPortalReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => SupplierPortalRouteRoute,
 } as any)
 const authUserResetRoute = authUserResetRouteImport.update({
   id: '/user/reset',
@@ -335,12 +363,6 @@ const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   path: '/pricing/$modelId/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedSupplierAccountsIndexRoute =
-  AuthenticatedSupplierAccountsIndexRouteImport.update({
-    id: '/supplier/accounts/',
-    path: '/supplier/accounts/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedSystemSettingsAuthIndexRoute =
   AuthenticatedSystemSettingsAuthIndexRouteImport.update({
     id: '/auth/',
@@ -437,12 +459,6 @@ const AuthenticatedSystemSettingsSiteSectionRoute =
     path: '/site/$section',
     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
-const AuthenticatedAdminSupplierAccountsIndexRoute =
-  AuthenticatedAdminSupplierAccountsIndexRouteImport.update({
-    id: '/admin/supplier/accounts/',
-    path: '/admin/supplier/accounts/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedOauthPluginKeyCallbackRoute =
   AuthenticatedOauthPluginKeyCallbackRouteImport.update({
     id: '/oauth/plugin/$key/callback',
@@ -452,6 +468,7 @@ const AuthenticatedOauthPluginKeyCallbackRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/supplier-portal': typeof SupplierPortalRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -469,10 +486,14 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
+  '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/review': typeof SupplierPortalReviewRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
+  '/supplier-portal/': typeof SupplierPortalIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -505,7 +526,6 @@ export interface FileRoutesByFullPath {
   '/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
   '/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
   '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/supplier/accounts/': typeof AuthenticatedSupplierAccountsIndexRoute
   '/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
   '/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
@@ -515,7 +535,6 @@ export interface FileRoutesByFullPath {
   '/system-settings/security/': typeof AuthenticatedSystemSettingsSecurityIndexRoute
   '/system-settings/site/': typeof AuthenticatedSystemSettingsSiteIndexRoute
   '/oauth/plugin/$key/callback': typeof AuthenticatedOauthPluginKeyCallbackRoute
-  '/admin/supplier/accounts/': typeof AuthenticatedAdminSupplierAccountsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -535,10 +554,14 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
+  '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/review': typeof SupplierPortalReviewRoute
   '/about': typeof AboutIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
   '/setup': typeof SetupIndexRoute
+  '/supplier-portal': typeof SupplierPortalIndexRoute
   '/user/reset': typeof authUserResetRoute
   '/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -571,7 +594,6 @@ export interface FileRoutesByTo {
   '/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
   '/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
   '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/supplier/accounts': typeof AuthenticatedSupplierAccountsIndexRoute
   '/system-settings/auth': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/system-settings/billing': typeof AuthenticatedSystemSettingsBillingIndexRoute
   '/system-settings/content': typeof AuthenticatedSystemSettingsContentIndexRoute
@@ -581,13 +603,13 @@ export interface FileRoutesByTo {
   '/system-settings/security': typeof AuthenticatedSystemSettingsSecurityIndexRoute
   '/system-settings/site': typeof AuthenticatedSystemSettingsSiteIndexRoute
   '/oauth/plugin/$key/callback': typeof AuthenticatedOauthPluginKeyCallbackRoute
-  '/admin/supplier/accounts': typeof AuthenticatedAdminSupplierAccountsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(auth)': typeof authRouteRouteWithChildren
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/supplier-portal': typeof SupplierPortalRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
@@ -605,10 +627,14 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/chat2link': typeof AuthenticatedChat2linkRoute
   '/oauth/$provider': typeof OauthProviderRoute
+  '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
+  '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/review': typeof SupplierPortalReviewRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
+  '/supplier-portal/': typeof SupplierPortalIndexRoute
   '/(auth)/user/reset': typeof authUserResetRoute
   '/_authenticated/chat/$chatId': typeof AuthenticatedChatChatIdRoute
   '/_authenticated/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
@@ -641,7 +667,6 @@ export interface FileRoutesById {
   '/_authenticated/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
   '/_authenticated/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
   '/_authenticated/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/_authenticated/supplier/accounts/': typeof AuthenticatedSupplierAccountsIndexRoute
   '/_authenticated/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/_authenticated/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
   '/_authenticated/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
@@ -651,12 +676,12 @@ export interface FileRoutesById {
   '/_authenticated/system-settings/security/': typeof AuthenticatedSystemSettingsSecurityIndexRoute
   '/_authenticated/system-settings/site/': typeof AuthenticatedSystemSettingsSiteIndexRoute
   '/_authenticated/oauth/plugin/$key/callback': typeof AuthenticatedOauthPluginKeyCallbackRoute
-  '/_authenticated/admin/supplier/accounts/': typeof AuthenticatedAdminSupplierAccountsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/supplier-portal'
     | '/privacy-policy'
     | '/user-agreement'
     | '/system-settings'
@@ -674,10 +699,14 @@ export interface FileRouteTypes {
     | '/503'
     | '/chat2link'
     | '/oauth/$provider'
+    | '/supplier-portal/accounts'
+    | '/supplier-portal/login'
+    | '/supplier-portal/review'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
+    | '/supplier-portal/'
     | '/user/reset'
     | '/chat/$chatId'
     | '/dashboard/$section'
@@ -710,7 +739,6 @@ export interface FileRouteTypes {
     | '/system-settings/request-policies/$section'
     | '/system-settings/security/$section'
     | '/system-settings/site/$section'
-    | '/supplier/accounts/'
     | '/system-settings/auth/'
     | '/system-settings/billing/'
     | '/system-settings/content/'
@@ -720,7 +748,6 @@ export interface FileRouteTypes {
     | '/system-settings/security/'
     | '/system-settings/site/'
     | '/oauth/plugin/$key/callback'
-    | '/admin/supplier/accounts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -740,10 +767,14 @@ export interface FileRouteTypes {
     | '/503'
     | '/chat2link'
     | '/oauth/$provider'
+    | '/supplier-portal/accounts'
+    | '/supplier-portal/login'
+    | '/supplier-portal/review'
     | '/about'
     | '/pricing'
     | '/rankings'
     | '/setup'
+    | '/supplier-portal'
     | '/user/reset'
     | '/chat/$chatId'
     | '/dashboard/$section'
@@ -776,7 +807,6 @@ export interface FileRouteTypes {
     | '/system-settings/request-policies/$section'
     | '/system-settings/security/$section'
     | '/system-settings/site/$section'
-    | '/supplier/accounts'
     | '/system-settings/auth'
     | '/system-settings/billing'
     | '/system-settings/content'
@@ -786,12 +816,12 @@ export interface FileRouteTypes {
     | '/system-settings/security'
     | '/system-settings/site'
     | '/oauth/plugin/$key/callback'
-    | '/admin/supplier/accounts'
   id:
     | '__root__'
     | '/'
     | '/(auth)'
     | '/_authenticated'
+    | '/supplier-portal'
     | '/privacy-policy'
     | '/user-agreement'
     | '/_authenticated/system-settings'
@@ -809,10 +839,14 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/chat2link'
     | '/oauth/$provider'
+    | '/supplier-portal/accounts'
+    | '/supplier-portal/login'
+    | '/supplier-portal/review'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
+    | '/supplier-portal/'
     | '/(auth)/user/reset'
     | '/_authenticated/chat/$chatId'
     | '/_authenticated/dashboard/$section'
@@ -845,7 +879,6 @@ export interface FileRouteTypes {
     | '/_authenticated/system-settings/request-policies/$section'
     | '/_authenticated/system-settings/security/$section'
     | '/_authenticated/system-settings/site/$section'
-    | '/_authenticated/supplier/accounts/'
     | '/_authenticated/system-settings/auth/'
     | '/_authenticated/system-settings/billing/'
     | '/_authenticated/system-settings/content/'
@@ -855,13 +888,13 @@ export interface FileRouteTypes {
     | '/_authenticated/system-settings/security/'
     | '/_authenticated/system-settings/site/'
     | '/_authenticated/oauth/plugin/$key/callback'
-    | '/_authenticated/admin/supplier/accounts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   authRouteRoute: typeof authRouteRouteWithChildren
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  SupplierPortalRouteRoute: typeof SupplierPortalRouteRouteWithChildren
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   UserAgreementRoute: typeof UserAgreementRoute
   errors401Route: typeof errors401Route
@@ -905,6 +938,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/supplier-portal': {
+      id: '/supplier-portal'
+      path: '/supplier-portal'
+      fullPath: '/supplier-portal'
+      preLoaderRoute: typeof SupplierPortalRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-agreement': {
@@ -1046,6 +1086,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup/'
       preLoaderRoute: typeof SetupIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/supplier-portal/': {
+      id: '/supplier-portal/'
+      path: '/'
+      fullPath: '/supplier-portal/'
+      preLoaderRoute: typeof SupplierPortalIndexRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/accounts': {
+      id: '/supplier-portal/accounts'
+      path: '/accounts'
+      fullPath: '/supplier-portal/accounts'
+      preLoaderRoute: typeof SupplierPortalAccountsRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/login': {
+      id: '/supplier-portal/login'
+      path: '/login'
+      fullPath: '/supplier-portal/login'
+      preLoaderRoute: typeof SupplierPortalLoginRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/review': {
+      id: '/supplier-portal/review'
+      path: '/review'
+      fullPath: '/supplier-portal/review'
+      preLoaderRoute: typeof SupplierPortalReviewRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
     }
     '/(auth)/user/reset': {
       id: '/(auth)/user/reset'
@@ -1215,13 +1283,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingModelIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/supplier/accounts/': {
-      id: '/_authenticated/supplier/accounts/'
-      path: '/supplier/accounts'
-      fullPath: '/supplier/accounts/'
-      preLoaderRoute: typeof AuthenticatedSupplierAccountsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/system-settings/auth/': {
       id: '/_authenticated/system-settings/auth/'
       path: '/auth'
@@ -1333,13 +1394,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/system-settings/site/$section'
       preLoaderRoute: typeof AuthenticatedSystemSettingsSiteSectionRouteImport
       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
-    }
-    '/_authenticated/admin/supplier/accounts/': {
-      id: '/_authenticated/admin/supplier/accounts/'
-      path: '/admin/supplier/accounts'
-      fullPath: '/admin/supplier/accounts/'
-      preLoaderRoute: typeof AuthenticatedAdminSupplierAccountsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/oauth/plugin/$key/callback': {
       id: '/_authenticated/oauth/plugin/$key/callback'
@@ -1464,9 +1518,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
-  AuthenticatedSupplierAccountsIndexRoute: typeof AuthenticatedSupplierAccountsIndexRoute
   AuthenticatedOauthPluginKeyCallbackRoute: typeof AuthenticatedOauthPluginKeyCallbackRoute
-  AuthenticatedAdminSupplierAccountsIndexRoute: typeof AuthenticatedAdminSupplierAccountsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1496,21 +1548,35 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWalletIndexRoute: AuthenticatedWalletIndexRoute,
-  AuthenticatedSupplierAccountsIndexRoute:
-    AuthenticatedSupplierAccountsIndexRoute,
   AuthenticatedOauthPluginKeyCallbackRoute:
     AuthenticatedOauthPluginKeyCallbackRoute,
-  AuthenticatedAdminSupplierAccountsIndexRoute:
-    AuthenticatedAdminSupplierAccountsIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface SupplierPortalRouteRouteChildren {
+  SupplierPortalAccountsRoute: typeof SupplierPortalAccountsRoute
+  SupplierPortalLoginRoute: typeof SupplierPortalLoginRoute
+  SupplierPortalReviewRoute: typeof SupplierPortalReviewRoute
+  SupplierPortalIndexRoute: typeof SupplierPortalIndexRoute
+}
+
+const SupplierPortalRouteRouteChildren: SupplierPortalRouteRouteChildren = {
+  SupplierPortalAccountsRoute: SupplierPortalAccountsRoute,
+  SupplierPortalLoginRoute: SupplierPortalLoginRoute,
+  SupplierPortalReviewRoute: SupplierPortalReviewRoute,
+  SupplierPortalIndexRoute: SupplierPortalIndexRoute,
+}
+
+const SupplierPortalRouteRouteWithChildren =
+  SupplierPortalRouteRoute._addFileChildren(SupplierPortalRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   authRouteRoute: authRouteRouteWithChildren,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  SupplierPortalRouteRoute: SupplierPortalRouteRouteWithChildren,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   UserAgreementRoute: UserAgreementRoute,
   errors401Route: errors401Route,
