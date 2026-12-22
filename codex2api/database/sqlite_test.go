@@ -83,8 +83,8 @@ func TestSQLitePromptFilterColumnDefaultsRemainUpgradeCompatible(t *testing.T) {
 	if settings.CodexMinCLIVersion != "0.170.0" {
 		t.Fatalf("fresh SQLite minimum Codex CLI version = %q, want 0.170.0", settings.CodexMinCLIVersion)
 	}
-	if settings.SessionSlotBufferEnabled || settings.SessionSlotBufferSeconds != 10 {
-		t.Fatalf("session slot buffer defaults = enabled:%t seconds:%d, want false/10", settings.SessionSlotBufferEnabled, settings.SessionSlotBufferSeconds)
+	if !settings.SessionSlotBufferEnabled || settings.SessionSlotBufferSeconds != 10 {
+		t.Fatalf("session slot buffer defaults = enabled:%t seconds:%d, want true/10", settings.SessionSlotBufferEnabled, settings.SessionSlotBufferSeconds)
 	}
 }
 

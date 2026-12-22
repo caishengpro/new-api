@@ -2454,6 +2454,7 @@
     "testProxySuccess": "代理可用",
     "testProxyFailed": "代理測試失敗",
     "proxyPoolEmpty": "代理池為空(可在「代理」頁新增)",
+    "proxyRequiredWarning": "強烈建議設定代理：未設定時該帳號與伺服器上所有帳號共用同一個出口 IP，這是上游風控最容易辨識、也最快導致封號的特徵。請填寫代理位址，或在「代理」頁新增節點後選擇。",
     "proxyPoolLinkedHint": "已關聯代理池節點（按位址綁定）：在「代理」頁修改該節點位址會同步到所有綁定帳號，刪除則自動解除綁定。",
     "detailSheet": {
       "statusError": "帳號異常",

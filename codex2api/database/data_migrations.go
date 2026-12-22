@@ -32,7 +32,10 @@ const (
 	dataMigrationDaybreakUsageV1  = "20260926_daybreak_usage_program_v1"
 	// 站点改名：沿用旧默认名 CodexProxy 的库改成新默认名；管理员自定义过的名字不动。
 	dataMigrationSiteNameV1 = "20261223_site_name_rename_v1"
-	dataMigrationTimeout    = 5 * time.Minute
+	// 风控默认值调整：智能配速与会话并发槽缓冲改为默认开启。存量库的两列由旧默认
+	// 0 写成显式 0，与新库默认值不一致，这里统一补齐；管理员之后仍可在后台关闭。
+	dataMigrationRiskControlDefaultsV1 = "20261223_risk_control_defaults_v1"
+	dataMigrationTimeout               = 5 * time.Minute
 )
 
 type oauthIdentityDedupeAccount struct {
@@ -69,7 +72,40 @@ func (db *DB) runDataMigrations(ctx context.Context) error {
 	if err := db.runDataMigrationOnce(ctx, dataMigrationDaybreakUsageV1, db.backfillDaybreakUsageProgram); err != nil {
 		return err
 	}
-	return db.runDataMigrationOnce(ctx, dataMigrationSiteNameV1, db.renameLegacyDefaultSiteName)
+	if err := db.runDataMigrationOnce(ctx, dataMigrationSiteNameV1, db.renameLegacyDefaultSiteName); err != nil {
+		return err
+	}
+	return db.runDataMigrationOnce(ctx, dataMigrationRiskControlDefaultsV1, db.enableRiskControlDefaults)
+}
+
+// enableRiskControlDefaults 把存量库的智能配速与会话并发槽缓冲打开，让它们与新库
+// 的默认值一致。这两列过去默认关闭，旧库中存的是显式 0，仅改默认值不会影响它们。
+// 值本来就非 0 的库保持不变；迁移之后管理员仍可在后台分别关闭。
+func (db *DB) enableRiskControlDefaults(ctx context.Context, tx *sql.Tx) error {
+	var query string
+	if db.isSQLite() {
+		query = `
+			UPDATE system_settings
+			SET smart_pacing_enabled = 1,
+			    session_slot_buffer_enabled = 1
+			WHERE COALESCE(smart_pacing_enabled, 0) = 0
+			   OR COALESCE(session_slot_buffer_enabled, 0) = 0`
+	} else {
+		query = `
+			UPDATE system_settings
+			SET smart_pacing_enabled = TRUE,
+			    session_slot_buffer_enabled = TRUE
+			WHERE smart_pacing_enabled IS NOT TRUE
+			   OR session_slot_buffer_enabled IS NOT TRUE`
+	}
+	res, err := tx.ExecContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("开启智能配速与会话并发槽缓冲: %w", err)
+	}
+	if affected, err := res.RowsAffected(); err == nil && affected > 0 {
+		log.Printf("[data_migration] %s: 已为 %d 行开启智能配速与会话并发槽缓冲（可在后台关闭）", dataMigrationRiskControlDefaultsV1, affected)
+	}
+	return nil
 }
 
 // renameLegacyDefaultSiteName 把仍是旧默认站点名的库改成新默认名。只处理与旧默认名

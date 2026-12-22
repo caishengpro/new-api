@@ -2457,6 +2457,7 @@
     "testProxySuccess": "Proxy OK",
     "testProxyFailed": "Proxy test failed",
     "proxyPoolEmpty": "Proxy pool is empty (add proxies on the Proxies page)",
+    "proxyRequiredWarning": "Configure a proxy: without one this account shares the server's single egress IP with every other account, which is the upstream risk control's easiest signal and the fastest way to get banned. Enter a proxy URL, or add a node on the Proxies page and select it.",
     "proxyPoolLinkedHint": "Linked to a proxy-pool node by URL: editing the node URL on the Proxies page updates every bound account, and deleting it unbinds them.",
     "detailSheet": {
       "statusError": "Account error",
