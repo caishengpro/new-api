@@ -24,7 +24,7 @@ export const Route = createFileRoute('/supplier-portal/')({
   beforeLoad: () => {
     throw redirect({
       to: currentPortalBundle()
-        ? '/supplier-portal/accounts'
+        ? '/supplier-portal/overview'
         : '/supplier-portal/login',
       replace: true,
     })

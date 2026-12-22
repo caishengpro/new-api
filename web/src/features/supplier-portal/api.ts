@@ -61,7 +61,9 @@ export function isPortalBundle(value: unknown): value is SupplierPortalBundle {
     bundle.access_expires_at > Math.floor(Date.now() / 1000) &&
     typeof bundle.session?.sid === 'string' &&
     bundle.session.sid.length > 0 &&
-    Boolean(bundle.user && typeof bundle.user.id === 'number' && bundle.user.id > 0)
+    Boolean(
+      bundle.user && typeof bundle.user.id === 'number' && bundle.user.id > 0
+    )
   )
 }
 
@@ -71,11 +73,15 @@ async function refreshPortalSession(): Promise<SupplierPortalBundle> {
   const expectedSID = useSupplierPortalStore.getState().bundle?.session.sid
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
-      const response = await portalApi.post<PortalResponse<SupplierPortalBundle>>(
+      const response = await portalApi.post<
+        PortalResponse<SupplierPortalBundle>
+      >(
         '/api/supplier-portal/auth/refresh',
         {},
         {
-          headers: expectedSID ? { 'X-Supplier-Session': expectedSID } : undefined,
+          headers: expectedSID
+            ? { 'X-Supplier-Session': expectedSID }
+            : undefined,
           skipAuthRefresh: true,
         }
       )
@@ -93,10 +99,7 @@ async function refreshPortalSession(): Promise<SupplierPortalBundle> {
 }
 
 portalApi.interceptors.request.use(async (config) => {
-  if (
-    config.skipAuthRefresh ||
-    config.url?.startsWith(portalAuthPathPrefix)
-  ) {
+  if (config.skipAuthRefresh || config.url?.startsWith(portalAuthPathPrefix)) {
     return config
   }
   let bundle = currentPortalBundle()
@@ -142,9 +145,8 @@ export async function portalLogin(payload: {
 }): Promise<PortalResponse<PortalLoginResult>> {
   const body: Record<string, string> = { username: payload.username }
   if (payload.passwordEncryptionEnabled) {
-    const { encryptPassword } = await import(
-      '@/features/auth/lib/password-encryption'
-    )
+    const { encryptPassword } =
+      await import('@/features/auth/lib/password-encryption')
     Object.assign(body, await encryptPassword(payload.password))
   } else {
     body.password = payload.password
@@ -201,11 +203,26 @@ export async function portalLogout(): Promise<void> {
   }
 }
 
+export type SupplierStatsRange = '1h' | '6h' | '24h' | '7d' | '30d'
+
+export function getSupplierStats(
+  range: SupplierStatsRange = '1h',
+  vendor = ''
+) {
+  return portalApi.get('/api/supplier/stats', {
+    params: { range, ...(vendor ? { vendor } : {}) },
+  })
+}
+
 export function getSupplierConfig() {
   return portalApi.get('/api/supplier/config')
 }
 
-export function listSupplierAccounts(params: { limit?: number; offset?: number }) {
+export function listSupplierAccounts(params: {
+  limit?: number
+  offset?: number
+  vendor?: string
+}) {
   return portalApi.get('/api/supplier/accounts', { params })
 }
 
@@ -249,7 +266,7 @@ export function updateSupplierAccount(
     group?: string
     models?: string[]
     subscription_tier?: string
-  },
+  }
 ) {
   return portalApi.patch(`/api/supplier/accounts/${id}`, data)
 }
@@ -260,7 +277,10 @@ export function startSupplierOAuth(data: {
   group?: string
   models?: string[]
 }) {
-  return portalApi.post<PortalResponse<SupplierOAuthStart>>('/api/supplier/oauth/start', data)
+  return portalApi.post<PortalResponse<SupplierOAuthStart>>(
+    '/api/supplier/oauth/start',
+    data
+  )
 }
 
 export function completeSupplierOAuth(data: {
@@ -297,11 +317,17 @@ export function deleteSupplierToken(id: number) {
   return portalApi.delete(`/api/supplier/tokens/${id}`)
 }
 
-export function listReviewAccounts(params: { limit?: number; offset?: number }) {
+export function listReviewAccounts(params: {
+  limit?: number
+  offset?: number
+}) {
   return portalApi.get('/api/admin/supplier/accounts', { params })
 }
 
-export function reviewSupplierAccount(id: number, action: 'approve' | 'reject') {
+export function reviewSupplierAccount(
+  id: number,
+  action: 'approve' | 'reject'
+) {
   return portalApi.post(`/api/admin/supplier/accounts/${id}/review`, { action })
 }
 

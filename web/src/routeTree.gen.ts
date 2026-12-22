@@ -37,7 +37,14 @@ import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as SupplierPortalIndexRouteImport } from './routes/supplier-portal/index'
 import { Route as SupplierPortalAccountsRouteImport } from './routes/supplier-portal/accounts'
 import { Route as SupplierPortalLoginRouteImport } from './routes/supplier-portal/login'
+import { Route as SupplierPortalLogsRouteImport } from './routes/supplier-portal/logs'
+import { Route as SupplierPortalOverviewRouteImport } from './routes/supplier-portal/overview'
+import { Route as SupplierPortalProxyPoolRouteImport } from './routes/supplier-portal/proxy-pool'
 import { Route as SupplierPortalReviewRouteImport } from './routes/supplier-portal/review'
+import { Route as SupplierPortalSettingsRouteImport } from './routes/supplier-portal/settings'
+import { Route as SupplierPortalSettlementRouteImport } from './routes/supplier-portal/settlement'
+import { Route as SupplierPortalTeamRouteImport } from './routes/supplier-portal/team'
+import { Route as SupplierPortalUsageRouteImport } from './routes/supplier-portal/usage'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
@@ -219,9 +226,45 @@ const SupplierPortalLoginRoute = SupplierPortalLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => SupplierPortalRouteRoute,
 } as any)
+const SupplierPortalLogsRoute = SupplierPortalLogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalOverviewRoute = SupplierPortalOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalProxyPoolRoute = SupplierPortalProxyPoolRouteImport.update({
+  id: '/proxy-pool',
+  path: '/proxy-pool',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
 const SupplierPortalReviewRoute = SupplierPortalReviewRouteImport.update({
   id: '/review',
   path: '/review',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalSettingsRoute = SupplierPortalSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalSettlementRoute =
+  SupplierPortalSettlementRouteImport.update({
+    id: '/settlement',
+    path: '/settlement',
+    getParentRoute: () => SupplierPortalRouteRoute,
+  } as any)
+const SupplierPortalTeamRoute = SupplierPortalTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => SupplierPortalRouteRoute,
+} as any)
+const SupplierPortalUsageRoute = SupplierPortalUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
   getParentRoute: () => SupplierPortalRouteRoute,
 } as any)
 const authUserResetRoute = authUserResetRouteImport.update({
@@ -488,7 +531,14 @@ export interface FileRoutesByFullPath {
   '/oauth/$provider': typeof OauthProviderRoute
   '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
   '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
+  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
+  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
   '/supplier-portal/review': typeof SupplierPortalReviewRoute
+  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
+  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
+  '/supplier-portal/team': typeof SupplierPortalTeamRoute
+  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
@@ -556,7 +606,14 @@ export interface FileRoutesByTo {
   '/oauth/$provider': typeof OauthProviderRoute
   '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
   '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
+  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
+  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
   '/supplier-portal/review': typeof SupplierPortalReviewRoute
+  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
+  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
+  '/supplier-portal/team': typeof SupplierPortalTeamRoute
+  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about': typeof AboutIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
@@ -629,7 +686,14 @@ export interface FileRoutesById {
   '/oauth/$provider': typeof OauthProviderRoute
   '/supplier-portal/accounts': typeof SupplierPortalAccountsRoute
   '/supplier-portal/login': typeof SupplierPortalLoginRoute
+  '/supplier-portal/logs': typeof SupplierPortalLogsRoute
+  '/supplier-portal/overview': typeof SupplierPortalOverviewRoute
+  '/supplier-portal/proxy-pool': typeof SupplierPortalProxyPoolRoute
   '/supplier-portal/review': typeof SupplierPortalReviewRoute
+  '/supplier-portal/settings': typeof SupplierPortalSettingsRoute
+  '/supplier-portal/settlement': typeof SupplierPortalSettlementRoute
+  '/supplier-portal/team': typeof SupplierPortalTeamRoute
+  '/supplier-portal/usage': typeof SupplierPortalUsageRoute
   '/about/': typeof AboutIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
@@ -701,7 +765,14 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/supplier-portal/accounts'
     | '/supplier-portal/login'
+    | '/supplier-portal/logs'
+    | '/supplier-portal/overview'
+    | '/supplier-portal/proxy-pool'
     | '/supplier-portal/review'
+    | '/supplier-portal/settings'
+    | '/supplier-portal/settlement'
+    | '/supplier-portal/team'
+    | '/supplier-portal/usage'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
@@ -769,7 +840,14 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/supplier-portal/accounts'
     | '/supplier-portal/login'
+    | '/supplier-portal/logs'
+    | '/supplier-portal/overview'
+    | '/supplier-portal/proxy-pool'
     | '/supplier-portal/review'
+    | '/supplier-portal/settings'
+    | '/supplier-portal/settlement'
+    | '/supplier-portal/team'
+    | '/supplier-portal/usage'
     | '/about'
     | '/pricing'
     | '/rankings'
@@ -841,7 +919,14 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/supplier-portal/accounts'
     | '/supplier-portal/login'
+    | '/supplier-portal/logs'
+    | '/supplier-portal/overview'
+    | '/supplier-portal/proxy-pool'
     | '/supplier-portal/review'
+    | '/supplier-portal/settings'
+    | '/supplier-portal/settlement'
+    | '/supplier-portal/team'
+    | '/supplier-portal/usage'
     | '/about/'
     | '/pricing/'
     | '/rankings/'
@@ -1108,11 +1193,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupplierPortalLoginRouteImport
       parentRoute: typeof SupplierPortalRouteRoute
     }
+    '/supplier-portal/logs': {
+      id: '/supplier-portal/logs'
+      path: '/logs'
+      fullPath: '/supplier-portal/logs'
+      preLoaderRoute: typeof SupplierPortalLogsRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/overview': {
+      id: '/supplier-portal/overview'
+      path: '/overview'
+      fullPath: '/supplier-portal/overview'
+      preLoaderRoute: typeof SupplierPortalOverviewRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/proxy-pool': {
+      id: '/supplier-portal/proxy-pool'
+      path: '/proxy-pool'
+      fullPath: '/supplier-portal/proxy-pool'
+      preLoaderRoute: typeof SupplierPortalProxyPoolRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
     '/supplier-portal/review': {
       id: '/supplier-portal/review'
       path: '/review'
       fullPath: '/supplier-portal/review'
       preLoaderRoute: typeof SupplierPortalReviewRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/settings': {
+      id: '/supplier-portal/settings'
+      path: '/settings'
+      fullPath: '/supplier-portal/settings'
+      preLoaderRoute: typeof SupplierPortalSettingsRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/settlement': {
+      id: '/supplier-portal/settlement'
+      path: '/settlement'
+      fullPath: '/supplier-portal/settlement'
+      preLoaderRoute: typeof SupplierPortalSettlementRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/team': {
+      id: '/supplier-portal/team'
+      path: '/team'
+      fullPath: '/supplier-portal/team'
+      preLoaderRoute: typeof SupplierPortalTeamRouteImport
+      parentRoute: typeof SupplierPortalRouteRoute
+    }
+    '/supplier-portal/usage': {
+      id: '/supplier-portal/usage'
+      path: '/usage'
+      fullPath: '/supplier-portal/usage'
+      preLoaderRoute: typeof SupplierPortalUsageRouteImport
       parentRoute: typeof SupplierPortalRouteRoute
     }
     '/(auth)/user/reset': {
@@ -1558,14 +1692,28 @@ const AuthenticatedRouteRouteWithChildren =
 interface SupplierPortalRouteRouteChildren {
   SupplierPortalAccountsRoute: typeof SupplierPortalAccountsRoute
   SupplierPortalLoginRoute: typeof SupplierPortalLoginRoute
+  SupplierPortalLogsRoute: typeof SupplierPortalLogsRoute
+  SupplierPortalOverviewRoute: typeof SupplierPortalOverviewRoute
+  SupplierPortalProxyPoolRoute: typeof SupplierPortalProxyPoolRoute
   SupplierPortalReviewRoute: typeof SupplierPortalReviewRoute
+  SupplierPortalSettingsRoute: typeof SupplierPortalSettingsRoute
+  SupplierPortalSettlementRoute: typeof SupplierPortalSettlementRoute
+  SupplierPortalTeamRoute: typeof SupplierPortalTeamRoute
+  SupplierPortalUsageRoute: typeof SupplierPortalUsageRoute
   SupplierPortalIndexRoute: typeof SupplierPortalIndexRoute
 }
 
 const SupplierPortalRouteRouteChildren: SupplierPortalRouteRouteChildren = {
   SupplierPortalAccountsRoute: SupplierPortalAccountsRoute,
   SupplierPortalLoginRoute: SupplierPortalLoginRoute,
+  SupplierPortalLogsRoute: SupplierPortalLogsRoute,
+  SupplierPortalOverviewRoute: SupplierPortalOverviewRoute,
+  SupplierPortalProxyPoolRoute: SupplierPortalProxyPoolRoute,
   SupplierPortalReviewRoute: SupplierPortalReviewRoute,
+  SupplierPortalSettingsRoute: SupplierPortalSettingsRoute,
+  SupplierPortalSettlementRoute: SupplierPortalSettlementRoute,
+  SupplierPortalTeamRoute: SupplierPortalTeamRoute,
+  SupplierPortalUsageRoute: SupplierPortalUsageRoute,
   SupplierPortalIndexRoute: SupplierPortalIndexRoute,
 }
 

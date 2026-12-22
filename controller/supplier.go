@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,6 +79,94 @@ func GetSupplierConfig(c *gin.Context) {
 	})
 }
 
+func GetSupplierStats(c *gin.Context) {
+	accounts, _, err := model.ListSupplierAccounts(c.GetInt("id"), 10000, 0)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	now := common.GetTimestamp()
+	startOfToday := time.Now().Truncate(24 * time.Hour).Unix()
+	userID := c.GetInt("id")
+	vendor := strings.ToLower(strings.TrimSpace(c.Query("vendor")))
+	var channelIDs []int
+	if vendor != "" {
+		filtered := accounts[:0]
+		for _, account := range accounts {
+			if strings.EqualFold(account.Vendor, vendor) {
+				filtered = append(filtered, account)
+				if account.ChannelId > 0 {
+					channelIDs = append(channelIDs, account.ChannelId)
+				}
+			}
+		}
+		accounts = filtered
+		channelIDs = slices.Compact(slices.Sorted(slices.Values(channelIDs)))
+	}
+	var rangeStart int64
+	switch c.Query("range") {
+	case "1h":
+		rangeStart = now - 60*60
+	case "6h":
+		rangeStart = now - 6*60*60
+	case "24h":
+		rangeStart = now - 24*60*60
+	case "7d":
+		rangeStart = now - 7*24*60*60
+	case "30d":
+		rangeStart = now - 30*24*60*60
+	default:
+		rangeStart = now - 60*60
+	}
+
+	cooldown := 0
+	abnormal := 0
+	for _, account := range accounts {
+		if account.Status == model.SupplierAccountStatusCooldown || account.CooldownUntil > now {
+			cooldown++
+		}
+		if account.Status == model.SupplierAccountStatusInvalid || account.LastError != "" {
+			abnormal++
+		}
+	}
+
+	quotaToday, err := model.SumUserQuotaInRange(userID, rangeStart, now, channelIDs)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	quotaYesterday, err := model.SumUserQuotaInRange(userID, startOfToday-24*60*60, startOfToday-1, channelIDs)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	realtime, err := model.SumUserUsedQuotaInChannels(userID, now-60, now, channelIDs)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	tokens, err := model.SumUserQuotaTokensInRange(userID, rangeStart, now, channelIDs)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	common.ApiSuccess(c, gin.H{
+		"vendor":            vendor,
+		"range":             c.Query("range"),
+		"total_accounts":    len(accounts),
+		"cooldown_accounts": cooldown,
+		"abnormal_accounts": abnormal,
+		"tokens":            tokens,
+		"quota":             quotaToday,
+		"rpm":               realtime.Rpm,
+		"tpm":               realtime.Tpm,
+		"quota_today":       quotaToday,
+		"quota_yesterday":   quotaYesterday,
+	})
+}
+
 func ListSupplierAccounts(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
 	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
@@ -86,11 +175,24 @@ func ListSupplierAccounts(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	public := make([]model.SupplierAccount, 0, len(accounts))
+	vendor := strings.ToLower(strings.TrimSpace(c.Query("vendor")))
+	filtered := make([]model.SupplierAccount, 0, len(accounts))
 	for _, account := range accounts {
-		public = append(public, account.Public())
+		if vendor == "" || strings.EqualFold(account.Vendor, vendor) {
+			filtered = append(filtered, account.Public())
+		}
 	}
-	common.ApiSuccess(c, gin.H{"items": public, "total": total})
+	if vendor != "" {
+		filtered = filtered[:0]
+		total = 0
+		for _, account := range accounts {
+			if strings.EqualFold(account.Vendor, vendor) {
+				filtered = append(filtered, account.Public())
+			}
+		}
+		total = int64(len(filtered))
+	}
+	common.ApiSuccess(c, gin.H{"items": filtered, "total": total})
 }
 
 func GetSupplierAccount(c *gin.Context) {

@@ -14,6 +14,7 @@ func registerSupplierRoutes(apiRouter *gin.RouterGroup) {
 	supplierRoute.Use(middleware.SupplierPortalAuth())
 	{
 		supplierRoute.GET("/config", controller.GetSupplierConfig)
+		supplierRoute.GET("/stats", controller.GetSupplierStats)
 		supplierRoute.POST("/accounts", middleware.CriticalRateLimit(), middleware.UserCriticalRateLimit("supplier-onboarding"), controller.CreateSupplierAccount)
 		supplierRoute.PATCH("/accounts/:id", middleware.CriticalRateLimit(), middleware.UserCriticalRateLimit("supplier-onboarding"), controller.UpdateSupplierAccount)
 		supplierRoute.GET("/accounts", controller.ListSupplierAccounts)
