@@ -653,7 +653,7 @@ export default function Docs() {
     ccSwitchApp === "claude" ? claudeModelOptions : modelOptions;
   const quickTools = useMemo(() => buildQuickTools(docsLocale), [docsLocale]);
   const ccSwitchConfig = CC_SWITCH_APPS[ccSwitchApp];
-  const siteName = settings?.site_name?.trim() || "CodexProxy";
+  const siteName = settings?.site_name?.trim() || "模型码头";
   const defaultCcSwitchName = `${siteName} ${ccSwitchConfig.suffix}`;
   const defaultCherryProviderId = slugProviderId(siteName);
   const showQuickCodexOptions =

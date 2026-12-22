@@ -8,7 +8,7 @@ import type { SiteBranding } from './types'
 import defaultDarkLogo from './assets/logo.png'
 import defaultLightLogo from './assets/logo-light.png'
 
-export const DEFAULT_SITE_NAME = 'CodexProxy'
+export const DEFAULT_SITE_NAME = '模型码头'
 export const DEFAULT_SITE_LOGO = defaultDarkLogo
 export const DEFAULT_SITE_LOGO_DARK = defaultDarkLogo
 export const DEFAULT_SITE_LOGO_LIGHT = defaultLightLogo

@@ -2944,7 +2944,7 @@ export default function Settings() {
   }, [])
   const { channels: visibleChannels } = useVisibleChannels()
   const [settingsForm, setSettingsForm] = useState<SystemSettings>({
-    site_name: 'CodexProxy',
+    site_name: '模型码头',
     site_logo: '',
     background_image: '',
     background_opacity: 18,
@@ -4345,7 +4345,7 @@ export default function Settings() {
     }
     if (activeTab === 'appearance') {
       return [
-        { label: t('settings.siteName', { defaultValue: 'Site' }), value: settingsForm.site_name || 'CodexProxy', tone: 'primary', onClick: () => jumpToSection('settings-appearance') },
+        { label: t('settings.siteName', { defaultValue: 'Site' }), value: settingsForm.site_name || '模型码头', tone: 'primary', onClick: () => jumpToSection('settings-appearance') },
         { label: t('settings.visibleChannelsTitle'), value: `${visibleChannels.length} / ${ALL_UPSTREAM_CHANNELS.length}`, tone: 'emerald', onClick: () => selectTab('general', 'settings-overview') },
       ]
     }
@@ -6418,7 +6418,7 @@ export default function Settings() {
                         <Input
                           value={settingsForm.site_name}
                           maxLength={80}
-                          placeholder="CodexProxy"
+                          placeholder="模型码头"
                           onChange={(e: ChangeEvent<HTMLInputElement>) => setSettingsForm(f => ({ ...f, site_name: e.target.value }))}
                         />
                       </SettingField>
@@ -6429,7 +6429,7 @@ export default function Settings() {
                     <SettingField label={t('settings.siteLogo')} description={t('settings.siteLogoDesc')}>
                       <div className="flex items-center gap-3">
                         <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-                          <img src={siteLogoPreview} alt={settingsForm.site_name || 'CodexProxy'} className="size-full object-cover" />
+                          <img src={siteLogoPreview} alt={settingsForm.site_name || '模型码头'} className="size-full object-cover" />
                         </div>
                         <div className="min-w-0 flex-1 space-y-2">
                           <Input
@@ -6525,7 +6525,7 @@ export default function Settings() {
                           </div>
                         )}
                         <div className="space-y-0.5">
-                          <div className="text-xs font-bold leading-none text-foreground">{settingsForm.site_name || 'CodexProxy'}</div>
+                          <div className="text-xs font-bold leading-none text-foreground">{settingsForm.site_name || '模型码头'}</div>
                           <div className="text-[10px] text-muted-foreground">{t('settings.glassPreview')}</div>
                         </div>
                       </div>

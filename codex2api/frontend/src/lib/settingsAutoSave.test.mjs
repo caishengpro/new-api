@@ -10,12 +10,12 @@ import {
 test("auto-save rollback restores the last server-confirmed value instead of the typed draft", () => {
   const confirmed = {
     output_guard_max_channel_bytes: 2 * 1024 * 1024,
-    site_name: "CodexProxy",
+    site_name: "模型码头",
   };
   // blur 提交前按下的草稿值已经同步进 settingsFormRef，但服务器从未确认过它。
   const typedDraft = {
     output_guard_max_channel_bytes: 3 * 1024 * 1024,
-    site_name: "CodexProxy",
+    site_name: "模型码头",
   };
 
   assert.deepEqual(
@@ -29,7 +29,7 @@ test("auto-save rollback restores the last server-confirmed value instead of the
 test("auto-save rollback only touches the failing request's fields", () => {
   const confirmed = {
     output_guard_max_channel_bytes: 2 * 1024 * 1024,
-    site_name: "CodexProxy",
+    site_name: "模型码头",
     max_concurrency: 16,
   };
   const submitted = {
@@ -63,7 +63,7 @@ test("auto-save rollback falls back to the submitted form before the first confi
 test("confirmed snapshot takes over only the acknowledged request's fields", () => {
   const confirmed = {
     output_guard_max_channel_bytes: 2 * 1024 * 1024,
-    site_name: "CodexProxy",
+    site_name: "模型码头",
   };
 
   const merged = mergeConfirmedSettingsValues(confirmed, {
@@ -72,13 +72,13 @@ test("confirmed snapshot takes over only the acknowledged request's fields", () 
 
   assert.deepEqual(merged, {
     output_guard_max_channel_bytes: 4 * 1024 * 1024,
-    site_name: "CodexProxy",
+    site_name: "模型码头",
   });
   assert.deepEqual(
     confirmed,
     {
       output_guard_max_channel_bytes: 2 * 1024 * 1024,
-      site_name: "CodexProxy",
+      site_name: "模型码头",
     },
     "the previous snapshot must not be mutated",
   );

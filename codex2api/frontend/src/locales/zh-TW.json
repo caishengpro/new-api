@@ -7352,11 +7352,11 @@
   },
   "guide": {
     "title": "使用教學",
-    "description": "了解如何設定與呼叫 CodexProxy API 端點",
+    "description": "了解如何設定與呼叫 模型码头 API 端點",
     "copy": "複製",
     "copied": "已複製",
     "endpoints": "API 端點",
-    "endpointsDesc": "CodexProxy 提供三個 API 端點，相容不同的用戶端格式。",
+    "endpointsDesc": "模型码头 提供三個 API 端點，相容不同的用戶端格式。",
     "responsesTitle": "POST /v1/responses",
     "responsesDesc": "Codex Responses API 原生端點，直接透傳請求至上游。適用於 Codex CLI、OpenAI SDK 等原生用戶端。",
     "chatTitle": "POST /v1/chat/completions",
@@ -7853,7 +7853,7 @@
   },
   "apiRef": {
     "title": "API 文件",
-    "description": "CodexProxy API 端點參考文件，包含請求格式與回應範例",
+    "description": "模型码头 API 端點參考文件，包含請求格式與回應範例",
     "authSection": "驗證",
     "authDesc": "所有 API 請求皆須透過以下方式之一傳遞金鑰：",
     "responses": {

@@ -7352,11 +7352,11 @@
   },
   "guide": {
     "title": "利用ガイド",
-    "description": "CodexProxy API エンドポイントの設定方法と呼び出し方を確認します",
+    "description": "模型码头 API エンドポイントの設定方法と呼び出し方を確認します",
     "copy": "コピー",
     "copied": "コピー済み",
     "endpoints": "API エンドポイント",
-    "endpointsDesc": "CodexProxy は、さまざまなクライアント形式と互換性のある 3 つの API エンドポイントを提供します。",
+    "endpointsDesc": "模型码头 は、さまざまなクライアント形式と互換性のある 3 つの API エンドポイントを提供します。",
     "responsesTitle": "POST /v1/responses",
     "responsesDesc": "Codex Responses API のネイティブエンドポイントです。リクエストを上流へ直接パススルーします。Codex CLI や OpenAI SDK などのネイティブクライアントに適しています。",
     "chatTitle": "POST /v1/chat/completions",
@@ -7853,7 +7853,7 @@
   },
   "apiRef": {
     "title": "API リファレンス",
-    "description": "CodexProxy API エンドポイントのリファレンスドキュメントです。リクエスト形式とレスポンス例を記載しています。",
+    "description": "模型码头 API エンドポイントのリファレンスドキュメントです。リクエスト形式とレスポンス例を記載しています。",
     "authSection": "認証",
     "authDesc": "すべての API リクエストでは、以下のいずれかの方法でキーを渡す必要があります：",
     "responses": {

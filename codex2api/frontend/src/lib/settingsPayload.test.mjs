@@ -10,7 +10,7 @@ import {
 test("writable settings payload omits response cache generation regardless of value", () => {
   for (const generation of [7, 0, null, undefined]) {
     const settings = {
-      site_name: "CodexProxy",
+      site_name: "模型码头",
       response_cache_local_max_bytes: 64 * 1024 * 1024,
       response_cache_local_max_entry_bytes: 8 * 1024 * 1024,
       response_cache_reconstruct_max_bytes: 64 * 1024 * 1024,
@@ -29,7 +29,7 @@ test("writable settings payload omits response cache generation regardless of va
       false,
     );
     assert.deepEqual(payload, {
-      site_name: "CodexProxy",
+      site_name: "模型码头",
       response_cache_local_max_bytes: 64 * 1024 * 1024,
       response_cache_local_max_entry_bytes: 8 * 1024 * 1024,
       response_cache_reconstruct_max_bytes: 64 * 1024 * 1024,
@@ -48,7 +48,7 @@ test("writable settings payload omits response cache generation regardless of va
 test("writable settings payload omits output guard generation regardless of value", () => {
   for (const generation of [42, 0, null, undefined]) {
     const settings = {
-      site_name: "CodexProxy",
+      site_name: "模型码头",
       output_guard_enabled: true,
       output_guard_max_tool_argument_bytes: 262144,
       output_guard_max_tool_argument_deltas: 4096,
@@ -76,7 +76,7 @@ test("writable settings payload omits output guard generation regardless of valu
 
 test("full-form save composition never writes guard settings", () => {
   const settings = {
-    site_name: "CodexProxy",
+    site_name: "模型码头",
     prompt_filter_custom_patterns: '[{"id":"r1"}]',
     output_guard_enabled: true,
     output_guard_max_tool_argument_bytes: 262144,
@@ -96,7 +96,7 @@ test("full-form save composition never writes guard settings", () => {
     );
   }
   assert.deepEqual(payload, {
-    site_name: "CodexProxy",
+    site_name: "模型码头",
     prompt_filter_custom_patterns: '[{"id":"r1"}]',
   });
 });

@@ -1476,7 +1476,7 @@ func TestSQLiteSystemSettingsPersistsFirstTokenTimeoutSeconds(t *testing.T) {
 
 	ctx := context.Background()
 	if err := db.UpdateSystemSettings(ctx, &SystemSettings{
-		SiteName:                          "CodexProxy",
+		SiteName:                          "模型码头",
 		MaxConcurrency:                    2,
 		GlobalRPM:                         0,
 		TestModel:                         "gpt-5.4",

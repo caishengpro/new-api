@@ -41,7 +41,7 @@ test('OUTPUT_GUARD_KEYS covers exactly the 5 writable settings', () => {
 
 test('full-form saves omit every writable output guard field', () => {
   const settings = {
-    site_name: 'CodexProxy',
+    site_name: '模型码头',
     output_guard_enabled: true,
     output_guard_max_tool_argument_bytes: 256 * KIB,
     output_guard_max_tool_argument_deltas: 4096,
@@ -56,7 +56,7 @@ test('full-form saves omit every writable output guard field', () => {
     assert.equal(Object.hasOwn(payload, key), false, `${key} must not be part of a full-form save`)
   }
   assert.deepEqual(payload, {
-    site_name: 'CodexProxy',
+    site_name: '模型码头',
     // 生成号由 buildWritableSettingsPayload 单独剔除，这里只验证不误删其他字段。
     output_guard_config_generation: 17,
   })

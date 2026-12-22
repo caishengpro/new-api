@@ -30,7 +30,9 @@ const (
 	// 识别的记录；不把混合分组或历史不明请求强行改写成 Claude。
 	dataMigrationClaudeProviderV1 = "20260829_claude_provider_backfill_v1"
 	dataMigrationDaybreakUsageV1  = "20260926_daybreak_usage_program_v1"
-	dataMigrationTimeout          = 5 * time.Minute
+	// 站点改名：沿用旧默认名 CodexProxy 的库改成新默认名；管理员自定义过的名字不动。
+	dataMigrationSiteNameV1 = "20261223_site_name_rename_v1"
+	dataMigrationTimeout    = 5 * time.Minute
 )
 
 type oauthIdentityDedupeAccount struct {
@@ -64,7 +66,25 @@ func (db *DB) runDataMigrations(ctx context.Context) error {
 	if err := db.runDataMigrationOnce(ctx, dataMigrationClaudeProviderV1, db.backfillClaudeProviderData); err != nil {
 		return err
 	}
-	return db.runDataMigrationOnce(ctx, dataMigrationDaybreakUsageV1, db.backfillDaybreakUsageProgram)
+	if err := db.runDataMigrationOnce(ctx, dataMigrationDaybreakUsageV1, db.backfillDaybreakUsageProgram); err != nil {
+		return err
+	}
+	return db.runDataMigrationOnce(ctx, dataMigrationSiteNameV1, db.renameLegacyDefaultSiteName)
+}
+
+// renameLegacyDefaultSiteName 把仍是旧默认站点名的库改成新默认名。只处理与旧默认名
+// 完全一致的值，管理员自己起的名字保持不动。
+func (db *DB) renameLegacyDefaultSiteName(ctx context.Context, tx *sql.Tx) error {
+	res, err := tx.ExecContext(ctx, `
+		UPDATE system_settings SET site_name = '模型码头'
+		WHERE TRIM(COALESCE(site_name, '')) = 'CodexProxy'`)
+	if err != nil {
+		return fmt.Errorf("重命名默认站点名: %w", err)
+	}
+	if affected, err := res.RowsAffected(); err == nil && affected > 0 {
+		log.Printf("[data_migration] %s: %d 行站点名更新为模型码头", dataMigrationSiteNameV1, affected)
+	}
+	return nil
 }
 
 // classifyAccountGroupChannels 把成员清一色是 Grok 账号的存量分组归到 grok 渠道。
