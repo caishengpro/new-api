@@ -44,3 +44,10 @@ relaykit/relayconvert/chat_responses_live_local_test.go
 service/openaicompat/chat_responses_live_local_test.go
 go.work
 go.work.sum
+
+# Local integrated runtime artifacts
+/codex2api/codex2api-server
+/codex2api/.data/
+/codex2api/data/
+/new-api-server
+/.data/
