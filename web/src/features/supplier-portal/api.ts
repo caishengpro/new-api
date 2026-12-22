@@ -35,8 +35,10 @@ export type PortalResponse<T> = {
 
 type PortalAxiosConfig = AxiosRequestConfig & {
   supplierPortalRetry?: boolean
+  skipAuthRefresh?: boolean
 }
 
+const portalAuthPathPrefix = '/api/supplier-portal/auth/'
 const portalApi = axios.create({
   baseURL: '',
   withCredentials: true,
@@ -91,6 +93,12 @@ async function refreshPortalSession(): Promise<SupplierPortalBundle> {
 }
 
 portalApi.interceptors.request.use(async (config) => {
+  if (
+    config.skipAuthRefresh ||
+    config.url?.startsWith(portalAuthPathPrefix)
+  ) {
+    return config
+  }
   let bundle = currentPortalBundle()
   if (!bundle) {
     bundle = await refreshPortalSession()
