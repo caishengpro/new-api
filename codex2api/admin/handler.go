@@ -120,6 +120,7 @@ type Handler struct {
 	cacheLabel                 string
 	adminSecretEnv             string
 	adminAuthThrottle          *adminAuthThrottle
+	teamAuthThrottle           *teamAuthThrottle
 	imageProxy                 *proxy.Handler
 	antigravitySyncAccount     func(context.Context, int64) antigravityRefreshItem
 	antigravityCapabilityProbe antigravityCapabilityExecutor
@@ -1093,6 +1094,7 @@ func NewHandler(store *auth.Store, db *database.DB, tc cache.TokenCache, rl *pro
 		cacheLabel:           tc.Label(),
 		adminSecretEnv:       adminSecretEnv,
 		adminAuthThrottle:    newAdminAuthThrottle(),
+		teamAuthThrottle:     newTeamAuthThrottle(),
 		imageProxy:           proxy.NewHandler(store, db, nil, nil),
 		chartCacheData:       make(map[string]*chartCacheEntry),
 		accountListCache:     make(map[string]*accountListSnapshot),
@@ -1178,8 +1180,13 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 	// postMessage and remains in an opaque-origin sandbox, never stored by the server.
 	r.GET("/api/quality-test/preview", serveQualityTestPreview)
 
+	// 子管理会话端点独立于 admin 密钥认证之外，注册在 fail-closed 中间件之前。
+	h.registerTeamAuthRoutes(r)
+
 	api := r.Group("/api/admin")
 	api.Use(h.adminAuthMiddleware())
+	api.Use(h.teamScopeMiddleware())
+	h.registerTeamManageRoutes(api)
 	api.Use(func(c *gin.Context) {
 		c.Next()
 		if c.FullPath() == "/api/admin"+accountImportFolderRoute && c.Writer.Status() == http.StatusNoContent {
@@ -1522,15 +1529,6 @@ func (h *Handler) adminAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		adminKey := c.GetHeader("X-Admin-Key")
-		if adminKey == "" {
-			// 兼容 Authorization: Bearer 方式
-			authHeader := c.GetHeader("Authorization")
-			if strings.HasPrefix(authHeader, "Bearer ") {
-				adminKey = strings.TrimPrefix(authHeader, "Bearer ")
-			}
-		}
-
 		clientIP := c.ClientIP()
 		// Check the block before comparing any candidate. Accepting a correct
 		// candidate during a block would leave an unlimited password oracle.
@@ -1542,16 +1540,50 @@ func (h *Handler) adminAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// 未携带密钥不是一次猜测，不计入失败次数：未登录时每次加载管理页都会
-		// 无密钥探测 /api/admin/health，若计数，连续刷新几次登录页就会把本机 IP 锁死。
+		// 子管理会话 Cookie 认证：仅当未携带 Root 管理密钥时才检查，
+		// 避免将子管理会话误判为一次 Root 密钥猜测。
+		adminKey := c.GetHeader("X-Admin-Key")
+		if adminKey == "" {
+			authHeader := c.GetHeader("Authorization")
+			if strings.HasPrefix(authHeader, "Bearer ") {
+				adminKey = strings.TrimPrefix(authHeader, "Bearer ")
+			}
+		}
 		if strings.TrimSpace(adminKey) == "" {
+			token := h.readTeamSessionToken(c)
+			if token != "" {
+				member, newToken, err := h.db.GetTeamSessionMember(c.Request.Context(), token)
+				if err != nil {
+					c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": i18n.ForRequest(c.Request, "会话校验失败")})
+					return
+				}
+				if member != nil && member.Enabled {
+					if newToken != "" {
+						h.issueTeamSessionCookie(c, newToken)
+					}
+					c.Set(teamRoleKey, "member")
+					c.Set(teamMemberIDKey, member.ID)
+					c.Set(teamMemberNameKey, member.Username)
+					c.Set(teamPermissionsKey, member.Permissions)
+					c.Set(teamParentIDKey, member.ParentID)
+					if c.FullPath() == "/api/admin"+accountImportFolderRoute {
+						c.Set(accountImportOwnerKey, sha256.Sum256([]byte(fmt.Sprintf("member:%d:%s", member.ID, token))))
+					}
+					c.Header("Cache-Control", "no-store")
+					c.Header("Pragma", "no-cache")
+					c.Next()
+					return
+				}
+				h.clearTeamSessionCookies(c)
+			}
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
 				"error": i18n.ForRequest(c.Request, "管理密钥无效或缺失"),
 			})
 			return
 		}
 
-		// 清理输入
+		// 未携带密钥不是一次猜测，不计入失败次数：未登录时每次加载管理页都会
+		// 无密钥探测 /api/admin/health，若计数，连续刷新几次登录页就会把本机 IP 锁死。
 		adminKey = security.SanitizeInput(adminKey)
 
 		// 使用安全比较防止时序攻击
@@ -1573,6 +1605,7 @@ func (h *Handler) adminAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 		h.adminAuthThrottle.reset(clientIP)
+		c.Set(teamRoleKey, "root")
 		if c.FullPath() == "/api/admin"+accountImportFolderRoute {
 			c.Set(accountImportOwnerKey, sha256.Sum256([]byte(adminKey)))
 		}
@@ -2073,8 +2106,13 @@ func (h *Handler) ListAccounts(c *gin.Context) {
 	var rows []*database.AccountRow
 	var err error
 	if view == "page" {
+		var ok bool
 		pageSelection, err = h.getAccountPageSelection(ctx, c, channel)
 		if err == nil {
+			pageSelection, ok = h.teamFilterAccountsPage(c, pageSelection)
+			if !ok {
+				return
+			}
 			rows = pageSelection.Rows
 		}
 	} else {
@@ -2139,6 +2177,13 @@ func (h *Handler) ListAccounts(c *gin.Context) {
 			usage7d[row.ID],
 			view != "page",
 		))
+	}
+	if memberID := teamMemberID(c); memberID != 0 {
+		var ok bool
+		accounts, ok = h.teamFilterAccounts(c, accounts)
+		if !ok {
+			return
+		}
 	}
 
 	if view != "page" {
@@ -2220,6 +2265,9 @@ func (h *Handler) GetAccount(c *gin.Context) {
 			return
 		}
 		writeInternalError(c, err)
+		return
+	}
+	if h.teamOwnershipError(c, "accounts", id) {
 		return
 	}
 
@@ -2338,6 +2386,24 @@ func (h *Handler) listAccountsLite(c *gin.Context, ctx context.Context) {
 			AgentIdentity:      isAgentIdentityCredentialRow(row),
 			GrokAuthKind:       grokAuthKind,
 		})
+	}
+	if memberID := teamMemberID(c); memberID != 0 {
+		scope, err := h.db.ListTeamAssetIDs(c.Request.Context(), memberID)
+		if err != nil {
+			writeInternalError(c, err)
+			return
+		}
+		allowed := make(map[int64]struct{}, len(scope.AccountIDs))
+		for _, id := range scope.AccountIDs {
+			allowed[id] = struct{}{}
+		}
+		filtered := accounts[:0]
+		for _, acc := range accounts {
+			if _, ok := allowed[acc.ID]; ok {
+				filtered = append(filtered, acc)
+			}
+		}
+		accounts = filtered
 	}
 	c.JSON(http.StatusOK, gin.H{"accounts": accounts})
 }
@@ -3928,6 +3994,7 @@ func (h *Handler) AddAccount(c *gin.Context) {
 	}
 
 	newAccountIDs := createdIDs.snapshot()
+	h.teamTagCreatedAccounts(c, newAccountIDs)
 	h.scheduleInviteGuideProbes(ctx, newAccountIDs)
 
 	c.JSON(http.StatusOK, gin.H{
@@ -4019,6 +4086,7 @@ func (h *Handler) streamAddAccounts(c *gin.Context, req addAccountReq, seeds []t
 		})
 	}
 	newAccountIDs := createdIDs.snapshot()
+	h.teamTagCreatedAccounts(c, newAccountIDs)
 	h.scheduleInviteGuideProbes(ctx, newAccountIDs)
 
 	sendImportEvent(c, importEvent{
@@ -4229,6 +4297,7 @@ func (h *Handler) AddATAccount(c *gin.Context) {
 		boundGroups = false
 		msg += "，但分组绑定失败: " + err.Error()
 	}
+	h.teamTagCreatedAccounts(c, createdIDs.snapshot())
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      i18n.ForRequest(c.Request, msg),
@@ -4342,6 +4411,7 @@ func (h *Handler) streamAddATAccounts(c *gin.Context, req addATAccountReq, token
 	h.commitImportedRuntimeAccounts(pending, "manual_at", false)
 
 	security.SecurityAuditLog("AT_ACCOUNTS_ADDED", fmt.Sprintf("success=%d updated=%d duplicate=%d failed=%d ip=%s", successCount, updatedCount, duplicateCount, failCount, c.ClientIP()))
+	h.teamTagCreatedAccounts(c, createdIDs.snapshot())
 	// 绑定必须在 complete 事件之前完成：前端收到 complete 就会刷新列表。
 	if err := h.bindImportedAccountGroups(ctx, createdIDs.snapshot(), groupIDs); err != nil {
 		sendImportEvent(c, importEvent{
@@ -4514,6 +4584,7 @@ func (h *Handler) AddOpenAIResponsesAccount(c *gin.Context) {
 		return
 	}
 	h.db.InsertAccountEventAsync(id, "added", "manual_openai_responses")
+	h.teamTagCreatedAccounts(c, []int64{id})
 
 	h.store.AddAccount(&auth.Account{
 		DBID:                       id,
@@ -6490,6 +6561,7 @@ func (h *Handler) writeImportedAccounts(c *gin.Context, tokens []importToken, se
 	// 晚一步绑定会让人以为没生效。Agent Identity 条目一起绑，避免同一次导入
 	// 只有一半账号进了分组。
 	newAccountIDs := append(createdIDs.snapshot(), agentCreatedIDs...)
+	h.teamTagCreatedAccounts(c, newAccountIDs)
 	if err := h.bindImportedAccountGroups(c.Request.Context(), newAccountIDs, importGroupIDsFromContext(c)); err != nil {
 		sendImportEvent(c, importEvent{
 			Type: "progress", Current: total, Total: total,
@@ -7820,6 +7892,11 @@ func (h *Handler) GetUsageStats(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if memberID := teamMemberID(c); memberID != 0 {
+		if !h.teamApplyUsageScope(c, &dim) {
+			return
+		}
+	}
 
 	var stats *database.UsageStats
 	if strings.EqualFold(strings.TrimSpace(c.Query("detail")), "summary") {
@@ -7878,6 +7955,9 @@ func (h *Handler) GetAPIKeyTokenStats(c *gin.Context) {
 	defer cancel()
 
 	cacheKey := h.usageKeyStatsCacheKey(ctx, fmt.Sprintf("%d:%d", rangeStart.Unix()/30, rangeEnd.Unix()/30))
+	if memberID := teamMemberID(c); memberID != 0 {
+		cacheKey = fmt.Sprintf("%s:team:%d", cacheKey, memberID)
+	}
 	type cachedResponse struct {
 		Items []database.APIKeyTokenStat `json:"items"`
 	}
@@ -7891,6 +7971,24 @@ func (h *Handler) GetAPIKeyTokenStats(c *gin.Context) {
 	if err != nil {
 		writeInternalError(c, err)
 		return
+	}
+	if memberID := teamMemberID(c); memberID != 0 {
+		scope, scopeErr := h.db.ListTeamAssetIDs(ctx, memberID)
+		if scopeErr != nil {
+			writeInternalError(c, scopeErr)
+			return
+		}
+		allowed := make(map[int64]struct{}, len(scope.KeyIDs))
+		for _, id := range scope.KeyIDs {
+			allowed[id] = struct{}{}
+		}
+		filtered := items[:0]
+		for _, item := range items {
+			if _, ok := allowed[item.APIKeyID]; ok {
+				filtered = append(filtered, item)
+			}
+		}
+		items = filtered
 	}
 	if items == nil {
 		items = []database.APIKeyTokenStat{}
@@ -8064,6 +8162,9 @@ func (h *Handler) GetChartData(c *gin.Context) {
 
 	dim, ok := parseUsageLogsFilter(c, startTime, endTime)
 	if !ok {
+		return
+	}
+	if !h.teamApplyUsageScope(c, &dim) {
 		return
 	}
 
@@ -8697,6 +8798,9 @@ func (h *Handler) GetUsageLogsErrorSummary(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.teamApplyUsageScope(c, &filter) {
+		return
+	}
 	result, err := h.db.GetUsageErrorSummary(ctx, filter)
 	if err != nil {
 		writeInternalError(c, err)
@@ -8727,6 +8831,9 @@ func (h *Handler) GetUsageLogs(c *gin.Context) {
 			if !ok {
 				return
 			}
+			if !h.teamApplyUsageScope(c, &filter) {
+				return
+			}
 
 			result, err := h.db.ListUsageLogsByTimeRangePaged(ctx, filter)
 			if err != nil {
@@ -8739,7 +8846,7 @@ func (h *Handler) GetUsageLogs(c *gin.Context) {
 		}
 
 		// 无 page 参数 → 返回全量（Dashboard 图表聚合）
-		logs, err := h.db.ListUsageLogsByTimeRange(ctx, startTime, endTime)
+		logs, err := h.db.ListUsageLogsByTimeRange(ctx, startTime, endTime, h.teamUsageKeyIDs(c)...)
 		if err != nil {
 			writeInternalError(c, err)
 			return
@@ -8758,7 +8865,7 @@ func (h *Handler) GetUsageLogs(c *gin.Context) {
 			limit = n
 		}
 	}
-	logs, err := h.db.ListRecentUsageLogs(ctx, limit)
+	logs, err := h.db.ListRecentUsageLogs(ctx, limit, h.teamUsageKeyIDs(c)...)
 	if err != nil {
 		writeInternalError(c, err)
 		return
@@ -8806,6 +8913,10 @@ func (h *Handler) ListAPIKeys(c *gin.Context) {
 	keys, err := h.db.ListAPIKeys(ctx)
 	if err != nil {
 		writeInternalError(c, err)
+		return
+	}
+	keys, ok := h.teamFilterAPIKeys(c, keys)
+	if !ok {
 		return
 	}
 	if strings.EqualFold(strings.TrimSpace(c.Query("view")), "lite") {
@@ -9068,6 +9179,11 @@ func (h *Handler) CreateAPIKey(c *gin.Context) {
 		h.store.SetAPIKeyNoAffinityGroups(id, limits.NoAffinityGroupIDs)
 		h.store.SetAPIKeyAllowedPlans(id, limits.PlanAllow)
 	}
+	if memberID := teamMemberID(c); memberID != 0 {
+		if err := h.db.SetAssetTeamMember(ctx, "api_keys", id, &memberID); err != nil {
+			log.Printf("标记子管理 API Key 归属失败: %v", err)
+		}
+	}
 	// 新配的累计额度要立刻开始记账，不等落库侧的 60s 缓存过期。
 	h.db.InvalidateScopeQuotaKeyCache()
 	h.invalidateAPIKeyRuntimeCaches(ctx, key)
@@ -9108,6 +9224,9 @@ func (h *Handler) UpdateAPIKey(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, "无效 ID")
+		return
+	}
+	if h.teamOwnershipError(c, "api_keys", id) {
 		return
 	}
 	req, err := decodeAPIKeyMutation[updateAPIKeyReq](c.Request)
@@ -9538,6 +9657,9 @@ func (h *Handler) DeleteAPIKey(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, "无效 ID")
+		return
+	}
+	if h.teamOwnershipError(c, "api_keys", id) {
 		return
 	}
 
@@ -14066,6 +14188,10 @@ func (h *Handler) ListProxies(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, "获取代理列表失败")
 		return
 	}
+	proxies, ok := h.teamFilterProxies(c, proxies)
+	if !ok {
+		return
+	}
 	if proxies == nil {
 		proxies = []*database.ProxyRow{}
 	}
@@ -14120,7 +14246,15 @@ func (h *Handler) AddProxies(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
-	inserted, err := h.db.InsertProxies(ctx, cleaned, req.Label)
+	var (
+		inserted int
+		err      error
+	)
+	if memberID := teamMemberID(c); memberID != 0 {
+		inserted, err = h.db.InsertProxiesWithTeam(ctx, cleaned, req.Label, &memberID)
+	} else {
+		inserted, err = h.db.InsertProxies(ctx, cleaned, req.Label)
+	}
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "添加代理失败: "+err.Error())
 		return

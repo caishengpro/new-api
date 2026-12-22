@@ -1891,6 +1891,9 @@ func (db *DB) migrate(ctx context.Context) error {
 	if err := db.installSchedulerOutboxTriggers(ctx); err != nil {
 		return fmt.Errorf("install scheduler outbox triggers: %w", err)
 	}
+	if err := db.migrateTeamSchema(ctx); err != nil {
+		return err
+	}
 
 	// 独立长超时：将已有 TIMESTAMP 列迁移为 TIMESTAMPTZ（大表 ALTER COLUMN TYPE 可能较慢）
 	migrateQuery := `
@@ -5701,6 +5704,14 @@ func usageStatsFilterWhere(where string, args []interface{}, channel string, dim
 		args = append(args, channel)
 		where += fmt.Sprintf(" AND u.channel = $%d", len(args))
 	}
+	if len(dim.TeamKeyIDs) > 0 {
+		placeholders := make([]string, 0, len(dim.TeamKeyIDs))
+		for _, id := range dim.TeamKeyIDs {
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)+1))
+			args = append(args, id)
+		}
+		where += " AND u.api_key_id IN (" + strings.Join(placeholders, ",") + ")"
+	}
 	if dim.HasDimensionFilter() {
 		dimParts, dimArgs := usageLogDimensionWhere(dim, len(args)+1)
 		for _, part := range dimParts {
@@ -6018,7 +6029,7 @@ func topUsageStats[K comparable, T any](byKey map[K]*T, limit int, less func(a, 
 }
 
 // ListRecentUsageLogs 获取最近的请求日志
-func (db *DB) ListRecentUsageLogs(ctx context.Context, limit int) ([]*UsageLog, error) {
+func (db *DB) ListRecentUsageLogs(ctx context.Context, limit int, teamKeyIDs ...int64) ([]*UsageLog, error) {
 	if limit <= 0 || limit > 5000 {
 		limit = 50
 	}
@@ -6037,9 +6048,18 @@ func (db *DB) ListRecentUsageLogs(ctx context.Context, limit int) ([]*UsageLog, 
 	            COALESCE(CAST(a.credentials AS TEXT), '{}'), COALESCE(a.name, ''), u.created_at
 	           FROM usage_logs u
 	           LEFT JOIN accounts a ON u.account_id = a.id
-	           WHERE u.status_code <> 499
-	           ORDER BY u.id DESC LIMIT $1`
-	rows, err := db.conn.QueryContext(ctx, query, limit)
+	           WHERE u.status_code <> 499`
+	args := []interface{}{limit}
+	if len(teamKeyIDs) > 0 {
+		placeholders := make([]string, 0, len(teamKeyIDs))
+		for _, id := range teamKeyIDs {
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)+1))
+			args = append(args, id)
+		}
+		query += " AND u.api_key_id IN (" + strings.Join(placeholders, ",") + ")"
+	}
+	query += "\n	           ORDER BY u.id DESC LIMIT $1"
+	rows, err := db.conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -6531,7 +6551,7 @@ func (db *DB) GetAccountUsageStats(ctx context.Context, accountID int64, days in
 }
 
 // ListUsageLogsByTimeRange 按时间范围查询请求日志
-func (db *DB) ListUsageLogsByTimeRange(ctx context.Context, start, end time.Time) ([]*UsageLog, error) {
+func (db *DB) ListUsageLogsByTimeRange(ctx context.Context, start, end time.Time, teamKeyIDs ...int64) ([]*UsageLog, error) {
 	startArg, endArg := db.timeRangeArgs(start, end)
 	query := `SELECT u.id, u.account_id, COALESCE(u.client_ip, ''), u.endpoint, u.model, COALESCE(u.effective_model, ''), COALESCE(u.upstream_response_model, ''), u.upstream_model_mismatch, COALESCE(u.image_sent_model, ''), COALESCE(u.image_driver_model, ''), COALESCE(u.image_reported_model, ''), COALESCE(u.imagegen_request_id, ''), u.prompt_tokens, u.completion_tokens, u.total_tokens, u.status_code, u.duration_ms,
 	            COALESCE(u.input_tokens, 0), COALESCE(u.output_tokens, 0), COALESCE(u.reasoning_tokens, 0),
@@ -6549,9 +6569,18 @@ func (db *DB) ListUsageLogsByTimeRange(ctx context.Context, start, end time.Time
 	           FROM usage_logs u
 	           LEFT JOIN accounts a ON u.account_id = a.id
 	           WHERE u.created_at >= $1 AND u.created_at <= $2
-	             AND u.status_code <> 499
-	           ORDER BY u.created_at ASC`
-	rows, err := db.conn.QueryContext(ctx, query, startArg, endArg)
+	             AND u.status_code <> 499`
+	args := []interface{}{startArg, endArg}
+	if len(teamKeyIDs) > 0 {
+		placeholders := make([]string, 0, len(teamKeyIDs))
+		for _, id := range teamKeyIDs {
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)+1))
+			args = append(args, id)
+		}
+		query += " AND u.api_key_id IN (" + strings.Join(placeholders, ",") + ")"
+	}
+	query += "\n	           ORDER BY u.created_at ASC"
+	rows, err := db.conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -6625,6 +6654,8 @@ type UsageLogFilter struct {
 	// UpstreamModelMismatchOnly 上游响应模型审计筛选：nil=全部, true=仅不一致,
 	// false=仅一致。NULL（上游未自报）两种取值下都不命中。
 	UpstreamModelMismatchOnly *bool
+	// TeamKeyIDs 非空时仅统计这些 API Key 的日志（子管理隔离）。
+	TeamKeyIDs []int64
 }
 
 // HasDimensionFilter 报告过滤条件里是否带有"维度"约束(账号/密钥/模型/端点/搜索词/形态开关等)。
@@ -6635,7 +6666,7 @@ func (f UsageLogFilter) HasDimensionFilter() bool {
 		f.Model != "" || f.Endpoint != "" || f.APIKeyID != nil || f.AccountID != nil ||
 		f.FastOnly != nil || f.StreamOnly != nil || f.CompactOnly != nil ||
 		f.CompactionHistoryOnly != nil || f.RetryOnly != nil || f.ViaWebsocketOnly != nil ||
-		f.UltraOnly != nil || f.UpstreamModelMismatchOnly != nil || f.Query != ""
+		f.UltraOnly != nil || f.UpstreamModelMismatchOnly != nil || f.Query != "" || len(f.TeamKeyIDs) > 0
 }
 
 // DimensionKey 把维度条件压成稳定字符串,供缓存键区分不同筛选组合。无维度条件时返回空串。
@@ -6684,6 +6715,16 @@ func (f UsageLogFilter) DimensionKey() string {
 	writeBool("ultra", f.UltraOnly)
 	writeBool("mismatch", f.UpstreamModelMismatchOnly)
 	writeStr("q", f.Query)
+	if len(f.TeamKeyIDs) > 0 {
+		b.WriteString("teamkeys=")
+		for i, id := range f.TeamKeyIDs {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.WriteString(strconv.FormatInt(id, 10))
+		}
+		b.WriteByte(';')
+	}
 	return b.String()
 }
 
@@ -6817,6 +6858,14 @@ func buildUsageLogFilterWhere(timeWhere string, args []interface{}, f UsageLogFi
 	}
 	if f.ErrorOnly && !rollup {
 		parts = append(parts, `(`+usageLogErrorPredicate+`)`)
+	}
+	if len(f.TeamKeyIDs) > 0 {
+		placeholders := make([]string, 0, len(f.TeamKeyIDs))
+		for range f.TeamKeyIDs {
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)+1))
+			args = append(args, f.TeamKeyIDs[len(placeholders)-1])
+		}
+		parts = append(parts, `u.api_key_id IN (`+strings.Join(placeholders, ",")+`)`)
 	}
 
 	dimParts, dimArgs := usageLogDimensionWhere(f, len(args)+1)

@@ -696,6 +696,7 @@ func (h *Handler) AddAntigravityAccount(c *gin.Context) {
 		}
 	}
 	h.db.InsertAccountEventAsync(id, "added", "manual_antigravity")
+	h.teamTagCreatedAccounts(c, []int64{id})
 	security.SecurityAuditLog("ANTIGRAVITY_ACCOUNT_ADDED", fmt.Sprintf("account_id=%d synced=%t ip=%s", id, syncErr == nil, c.ClientIP()))
 	c.JSON(http.StatusOK, gin.H{
 		"message": i18n.ForRequest(c.Request, "成功添加 Antigravity 账号"), "id": id, "email": email,
@@ -765,6 +766,7 @@ func (h *Handler) addAntigravityAPIKeyAccount(c *gin.Context, ctx context.Contex
 		warning = appendAntigravityWarning(warning, "运行时加载失败: "+err.Error())
 	}
 	h.db.InsertAccountEventAsync(id, "added", "manual_antigravity_api_key")
+	h.teamTagCreatedAccounts(c, []int64{id})
 	c.JSON(http.StatusOK, gin.H{"message": i18n.ForRequest(c.Request, "成功添加 Antigravity API Key"), "id": id, "email": "google-api-key", "synced": true, "warning": i18n.ForRequest(c.Request, warning), "group_ids": groupIDs})
 }
 

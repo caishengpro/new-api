@@ -231,6 +231,7 @@ func (h *Handler) AddGrokAccount(c *gin.Context) {
 		return
 	}
 	h.db.InsertAccountEventAsync(id, "added", "manual_grok")
+	h.teamTagCreatedAccounts(c, []int64{id})
 
 	models := auth.FilterGrokModelsForAuthKind(req.AuthKind, auth.NormalizeAccountModels(req.Models))
 	acc := grokAccountFromCredentials(id, credentials, req.ProxyURL)
