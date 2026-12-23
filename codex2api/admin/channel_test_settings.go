@@ -24,6 +24,8 @@ const (
 	channelTestChannelClaude      = "claude"
 	channelTestChannelKiro        = "kiro"
 	channelTestChannelOpenCode    = "opencode"
+	channelTestChannelVertex      = "vertex"
+	channelTestChannelBedrock     = "bedrock"
 )
 
 type channelTestSettingsResponse struct {
@@ -31,6 +33,8 @@ type channelTestSettingsResponse struct {
 	Claude      database.ChannelTestSettings `json:"claude"`
 	Kiro        database.ChannelTestSettings `json:"kiro"`
 	OpenCode    database.ChannelTestSettings `json:"opencode"`
+	Vertex      database.ChannelTestSettings `json:"vertex"`
+	Bedrock     database.ChannelTestSettings `json:"bedrock"`
 	// 渠道留空内容时实际生效的全局测活内容，前端用作占位提示。
 	DefaultTestContent string `json:"default_test_content"`
 	// 渠道并发为 0 时实际生效的全局批量测试并发。
@@ -46,10 +50,14 @@ func (h *Handler) channelTestModelChoices() map[string][]string {
 	claude := make([]string, 0, 16)
 	kiro := make([]string, 0, 24)
 	openCode := make([]string, 0, 32)
+	vertex := make([]string, 0, 16)
+	bedrock := make([]string, 0, 16)
 	seenAG := map[string]struct{}{}
 	seenClaude := map[string]struct{}{}
 	seenKiro := map[string]struct{}{}
 	seenOpenCode := map[string]struct{}{}
+	seenVertex := map[string]struct{}{}
+	seenBedrock := map[string]struct{}{}
 	appendUnique := func(dst []string, seen map[string]struct{}, models []string) []string {
 		for _, model := range models {
 			model = strings.TrimSpace(model)
@@ -76,6 +84,10 @@ func (h *Handler) channelTestModelChoices() map[string][]string {
 				kiro = appendUnique(kiro, seenKiro, proxy.KiroAccountModelIDs(account))
 			case account.IsOpenCode():
 				openCode = appendUnique(openCode, seenOpenCode, proxy.OpenCodeAccountModelIDs(account))
+			case account.IsVertex():
+				vertex = appendUnique(vertex, seenVertex, auth.VertexAccountModelIDs(account))
+			case account.IsBedrock():
+				bedrock = appendUnique(bedrock, seenBedrock, auth.BedrockAccountModelIDs(account))
 			}
 		}
 	}
@@ -91,11 +103,19 @@ func (h *Handler) channelTestModelChoices() map[string][]string {
 	if len(openCode) == 0 {
 		openCode = appendUnique(openCode, seenOpenCode, auth.DefaultOpenCodeGoModelIDs())
 	}
+	if len(vertex) == 0 {
+		vertex = appendUnique(vertex, seenVertex, auth.VertexDefaultModelIDs())
+	}
+	if len(bedrock) == 0 {
+		bedrock = appendUnique(bedrock, seenBedrock, auth.BedrockDefaultModelIDs())
+	}
 	return map[string][]string{
 		channelTestChannelAntigravity: antigravity,
 		channelTestChannelClaude:      claude,
 		channelTestChannelKiro:        kiro,
 		channelTestChannelOpenCode:    openCode,
+		channelTestChannelVertex:      vertex,
+		channelTestChannelBedrock:     bedrock,
 	}
 }
 
@@ -135,6 +155,10 @@ func (h *Handler) channelTestSettingsForAccount(ctx context.Context, account *au
 		return cfg.Kiro
 	case account.IsOpenCode():
 		return cfg.OpenCode
+	case account.IsVertex():
+		return cfg.Vertex
+	case account.IsBedrock():
+		return cfg.Bedrock
 	}
 	return database.ChannelTestSettings{}
 }
@@ -168,6 +192,8 @@ func (h *Handler) buildChannelTestSettingsResponse(cfg database.ChannelTestConfi
 		Claude:                 cfg.Claude,
 		Kiro:                   cfg.Kiro,
 		OpenCode:               cfg.OpenCode,
+		Vertex:                 cfg.Vertex,
+		Bedrock:                cfg.Bedrock,
 		DefaultTestContent:     defaultContent,
 		DefaultTestConcurrency: defaultConcurrency,
 		ModelChoices:           h.channelTestModelChoices(),
@@ -190,12 +216,14 @@ func (h *Handler) UpdateChannelTestSettings(c *gin.Context) {
 		Claude      *database.ChannelTestSettings `json:"claude"`
 		Kiro        *database.ChannelTestSettings `json:"kiro"`
 		OpenCode    *database.ChannelTestSettings `json:"opencode"`
+		Vertex      *database.ChannelTestSettings `json:"vertex"`
+		Bedrock     *database.ChannelTestSettings `json:"bedrock"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeError(c, http.StatusBadRequest, "请求体解析失败: "+err.Error())
 		return
 	}
-	if req.Antigravity == nil && req.Claude == nil && req.Kiro == nil && req.OpenCode == nil {
+	if req.Antigravity == nil && req.Claude == nil && req.Kiro == nil && req.OpenCode == nil && req.Vertex == nil && req.Bedrock == nil {
 		writeError(c, http.StatusBadRequest, "缺少 antigravity、claude、kiro 或 opencode 字段")
 		return
 	}
@@ -228,6 +256,14 @@ func (h *Handler) UpdateChannelTestSettings(c *gin.Context) {
 		return
 	}
 	if err := apply(channelTestChannelOpenCode, &cfg.OpenCode, req.OpenCode); err != nil {
+		writeError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := apply(channelTestChannelVertex, &cfg.Vertex, req.Vertex); err != nil {
+		writeError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := apply(channelTestChannelBedrock, &cfg.Bedrock, req.Bedrock); err != nil {
 		writeError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -294,6 +330,10 @@ func (h *Handler) batchTestConcurrency(ctx context.Context, accounts []*auth.Acc
 			current = channelTestChannelKiro
 		case account.IsOpenCode():
 			current = channelTestChannelOpenCode
+		case account.IsVertex():
+			current = channelTestChannelVertex
+		case account.IsBedrock():
+			current = channelTestChannelBedrock
 		default:
 			return global
 		}
@@ -314,6 +354,10 @@ func (h *Handler) batchTestConcurrency(ctx context.Context, accounts []*auth.Acc
 		configured = cfg.Kiro.TestConcurrency
 	case channelTestChannelOpenCode:
 		configured = cfg.OpenCode.TestConcurrency
+	case channelTestChannelVertex:
+		configured = cfg.Vertex.TestConcurrency
+	case channelTestChannelBedrock:
+		configured = cfg.Bedrock.TestConcurrency
 	}
 	if configured > 0 {
 		return configured

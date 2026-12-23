@@ -35,6 +35,8 @@ const (
 	AccountGroupChannelClaude      = "claude"
 	AccountGroupChannelKiro        = "kiro"
 	AccountGroupChannelOpenCode    = "opencode"
+	AccountGroupChannelVertex      = "vertex"
+	AccountGroupChannelBedrock     = "bedrock"
 )
 
 // NormalizeAccountGroupChannel 归一分组渠道,空/非法一律按 codex。
@@ -50,6 +52,10 @@ func NormalizeAccountGroupChannel(channel string) string {
 		return AccountGroupChannelKiro
 	case AccountGroupChannelOpenCode:
 		return AccountGroupChannelOpenCode
+	case AccountGroupChannelVertex:
+		return AccountGroupChannelVertex
+	case AccountGroupChannelBedrock:
+		return AccountGroupChannelBedrock
 	}
 	return AccountGroupChannelCodex
 }

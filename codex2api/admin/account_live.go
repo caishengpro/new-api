@@ -66,6 +66,11 @@ func (h *Handler) GetAccountLiveState(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "ids 最多允许 500 个")
 		return
 	}
+	// ids 来自调用方，必须先收敛到当前子管理的账号范围，否则可枚举他人账号。
+	ids, ok := h.teamFilterAccountIDs(c, ids)
+	if !ok {
+		return
+	}
 
 	live := make(map[int64]accountLiveItem, len(ids))
 	for _, id := range ids {

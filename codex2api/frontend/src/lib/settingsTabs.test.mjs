@@ -6,12 +6,12 @@ const settings = readFileSync(new URL('../pages/Settings.tsx', import.meta.url),
 const zh = JSON.parse(readFileSync(new URL('../locales/zh.json', import.meta.url), 'utf8'))
 const en = JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'))
 
-const TABS = ['codex', 'claude', 'antigravity', 'grok', 'kiro', 'opencode', 'appearance', 'general']
+const TABS = ['codex', 'claude', 'antigravity', 'grok', 'kiro', 'opencode', 'vertex', 'bedrock', 'appearance', 'general']
 
 test('settings page is split into one panel per tab driven by ?tab=', () => {
   assert.match(settings, /useSearchParams\(\)/)
   assert.match(settings, /searchParams\.get\('tab'\)/)
-  assert.match(settings, /type SettingsTabKey = 'codex' \| 'claude' \| 'antigravity' \| 'grok' \| 'kiro' \| 'opencode' \| 'appearance' \| 'general'/)
+  assert.match(settings, /type SettingsTabKey = 'codex' \| 'claude' \| 'antigravity' \| 'grok' \| 'kiro' \| 'opencode' \| 'vertex' \| 'bedrock' \| 'appearance' \| 'general'/)
   for (const tab of TABS) {
     assert.match(settings, new RegExp(`\\{ id: '${tab}', label: t\\('settings\\.nav\\.${tab}'`), `tab pill ${tab}`)
     assert.match(settings, new RegExp(`\\{activeTab === '${tab}' \\? \\(`), `panel ${tab}`)

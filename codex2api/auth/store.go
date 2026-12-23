@@ -255,6 +255,10 @@ type Account struct {
 	Kiro KiroCredential
 	// OpenCode 是 upstream_type=opencode 账号的专有凭据投影（见 opencode_account.go）。
 	OpenCode OpenCodeCredential
+	// Vertex 是 upstream_type=vertex 账号的专有凭据投影（见 vertex_account.go）。
+	Vertex VertexCredential
+	// Bedrock 是 upstream_type=bedrock 账号的专有凭据投影（见 bedrock_account.go）。
+	Bedrock BedrockCredential
 	// claudeSessionWindow 是 Claude 账号的全局默认并发会话窗口数(装载时从系统设置
 	// 快照,>0 时作为无账号级/分组覆盖时的基础并发回退)。
 	claudeSessionWindow int64
@@ -643,6 +647,14 @@ func (a *Account) hasDispatchCredentialLocked() bool {
 	}
 	if a.isOpenCodeLocked() {
 		return strings.TrimSpace(a.APIKey) != ""
+	}
+	if a.isVertexLocked() {
+		// Service Account 私钥即可换票调度；API Key 形态直接鉴权。
+		return true
+	}
+	if a.isBedrockLocked() {
+		// Access Key 可对每个请求签名；API Key 形态直接 Bearer 鉴权。
+		return true
 	}
 	if a.isCodexAgentIdentityLocked() {
 		// Agent Identity 无 AT：私钥即凭据，可直接调度（task_id 于请求前惰性注册）。
@@ -6331,11 +6343,19 @@ func (s *Store) buildAccountFromRow(ctx context.Context, row *database.AccountRo
 	isAntigravityAccount := strings.EqualFold(strings.TrimSpace(upstreamType), UpstreamAntigravity) && (strings.TrimSpace(apiKey) != "" || rt != "" || at != "")
 	isKiroAccount := strings.EqualFold(strings.TrimSpace(upstreamType), UpstreamKiro) && (strings.TrimSpace(apiKey) != "" || rt != "" || at != "")
 	isOpenCodeAccount := strings.EqualFold(strings.TrimSpace(upstreamType), UpstreamOpenCode) && strings.TrimSpace(apiKey) != ""
+	// Vertex：Service Account 私钥可换票（无需 AT/RT），或 Express API Key。
+	vertexPrivateKey := strings.TrimSpace(row.GetCredential(VertexPrivateKeyCredentialKey))
+	isVertexAccount := strings.EqualFold(strings.TrimSpace(upstreamType), UpstreamVertex) &&
+		(vertexPrivateKey != "" || strings.TrimSpace(apiKey) != "" || strings.TrimSpace(at) != "")
+	// Bedrock：Access Key / Secret（无 AT/RT）可签名，或 Bedrock API Key。
+	bedrockAccessKey := strings.TrimSpace(row.GetCredential(BedrockAccessKeyIDCredentialKey))
+	isBedrockAccount := strings.EqualFold(strings.TrimSpace(upstreamType), UpstreamBedrock) &&
+		(bedrockAccessKey != "" || strings.TrimSpace(apiKey) != "")
 	// Agent Identity：无 AT/RT，凭 agent_private_key 动态签名，不能被下面的空凭据 guard 拒绝。
 	isAgentIdentityAccount := strings.EqualFold(strings.TrimSpace(row.GetCredential("auth_mode")), CodexAuthModeAgentIdentity) &&
 		strings.TrimSpace(row.GetCredential("agent_runtime_id")) != "" &&
 		strings.TrimSpace(row.GetCredential("agent_private_key")) != ""
-	if rt == "" && st == "" && at == "" && !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isKiroAccount && !isOpenCodeAccount && !isAgentIdentityAccount {
+	if rt == "" && st == "" && at == "" && !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isKiroAccount && !isOpenCodeAccount && !isVertexAccount && !isBedrockAccount && !isAgentIdentityAccount {
 		log.Printf("[账号 %d] 缺少 refresh_token、session_token 和 access_token，跳过", row.ID)
 		return nil
 	}
@@ -6559,6 +6579,12 @@ func (s *Store) buildAccountFromRow(ctx context.Context, row *database.AccountRo
 	}
 	if isOpenCodeAccount {
 		account.applyOpenCodeRowLocked(row)
+	}
+	if isVertexAccount {
+		account.applyVertexRowLocked(row)
+	}
+	if isBedrockAccount {
+		account.applyBedrockRowLocked(row)
 	}
 	if subExp := row.GetCredential("subscription_expires_at"); subExp != "" {
 		if parsed, err := time.Parse(time.RFC3339, subExp); err == nil {
@@ -10480,7 +10506,7 @@ func apiKeyAllowsAccountConstraints(acc *Account, allowedGroups, noAffinityGroup
 			return false
 		}
 	case database.UpstreamChannelCodex:
-		if acc.IsGrokAPI() || acc.IsAntigravityAPI() || acc.IsClaudeOAuth() || acc.IsKiro() || acc.IsOpenCode() {
+		if acc.IsGrokAPI() || acc.IsAntigravityAPI() || acc.IsClaudeOAuth() || acc.IsKiro() || acc.IsOpenCode() || acc.IsVertex() || acc.IsBedrock() {
 			return false
 		}
 	case database.UpstreamChannelAntigravity:
@@ -10497,6 +10523,14 @@ func apiKeyAllowsAccountConstraints(acc *Account, allowedGroups, noAffinityGroup
 		}
 	case database.UpstreamChannelOpenCode:
 		if !acc.IsOpenCode() {
+			return false
+		}
+	case database.UpstreamChannelVertex:
+		if !acc.IsVertex() {
+			return false
+		}
+	case database.UpstreamChannelBedrock:
+		if !acc.IsBedrock() {
 			return false
 		}
 	}
@@ -12806,6 +12840,15 @@ func (s *Store) refreshAccountWithOptions(ctx context.Context, acc *Account, for
 		return s.refreshKiroAccount(ctx, acc, forceRefresh)
 	}
 	if acc.IsOpenCode() {
+		return nil
+	}
+	// Vertex 无 RT 刷新:Service Account 私钥签 JWT 换短期令牌(见 vertex_account.go),
+	// 由请求路径按需换取,不进入这里的 OAuth 刷新族。
+	if acc.IsVertex() {
+		return nil
+	}
+	// Bedrock 无令牌可刷新:Access Key 每请求现签 SigV4(见 bedrock_account.go)。
+	if acc.IsBedrock() {
 		return nil
 	}
 	return s.refreshCodexAccount(ctx, acc, forceRefresh)

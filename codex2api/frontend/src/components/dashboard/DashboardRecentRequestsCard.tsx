@@ -17,6 +17,8 @@ function toUpstreamChannel(raw?: string): UpstreamChannel {
     case 'claude':
     case 'kiro':
     case 'opencode':
+    case 'vertex':
+    case 'bedrock':
       return raw
     default:
       return 'codex'

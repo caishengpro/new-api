@@ -11,6 +11,8 @@ const CHANNEL_NAMES: Record<UpstreamChannel, string> = {
   claude: 'Claude',
   kiro: 'Kiro',
   opencode: 'OpenCode',
+  vertex: 'Vertex AI',
+  bedrock: 'Bedrock',
 }
 
 export default function APIKeyChannelBadge({ channel }: { channel?: UpstreamChannel }) {

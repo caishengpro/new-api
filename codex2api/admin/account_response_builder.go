@@ -65,6 +65,8 @@ func (h *Handler) buildAccountResponse(
 	isClaudeAccount := strings.EqualFold(upstreamType, auth.UpstreamClaude)
 	isKiroAccount := strings.EqualFold(upstreamType, auth.UpstreamKiro)
 	isOpenCodeAccount := strings.EqualFold(upstreamType, auth.UpstreamOpenCode)
+	isVertexAccount := strings.EqualFold(upstreamType, auth.UpstreamVertex)
+	isBedrockAccount := strings.EqualFold(upstreamType, auth.UpstreamBedrock)
 	antigravityAuthKind := ""
 	if isAntigravityAccount {
 		if strings.TrimSpace(row.GetCredential("api_key")) != "" {
@@ -164,7 +166,7 @@ func (h *Handler) buildAccountResponse(
 	}
 	// 指纹收敛只作用于 Codex 官方出站路径，中转/Grok 账号不暴露该字段。
 	codexFingerprintMode := ""
-	if !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isClaudeAccount && !isKiroAccount && !isOpenCodeAccount {
+	if !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isClaudeAccount && !isKiroAccount && !isOpenCodeAccount && !isVertexAccount && !isBedrockAccount {
 		codexFingerprintMode = auth.NormalizeCodexFingerprintMode(row.GetCredential(auth.CodexFingerprintModeCredentialKey))
 	}
 	// Claude Code 指纹收敛模式仅 Claude OAuth 账号暴露；绑定时区对所有账号暴露：
@@ -259,7 +261,7 @@ func (h *Handler) buildAccountResponse(
 		ClaudeRefreshNextRetryAt:     claudeRowOAuthRefreshMeta(row, isClaudeAccount, auth.ClaudeRefreshNextRetryAtCredentialKey),
 		Status:                       row.Status,
 		ErrorMessage:                 row.ErrorMessage,
-		ATOnly:                       !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isClaudeAccount && !isKiroAccount && !isOpenCodeAccount && row.GetCredential("refresh_token") == "" && row.GetCredential("access_token") != "",
+		ATOnly:                       !isOpenAIResponsesAccount && !isGrokAccount && !isAntigravityAccount && !isClaudeAccount && !isKiroAccount && !isOpenCodeAccount && !isVertexAccount && !isBedrockAccount && row.GetCredential("refresh_token") == "" && row.GetCredential("access_token") != "",
 		CreditEnabled:                row.CreditEnabled,
 		CreditSkipUsageWindow:        row.CreditSkipUsageWindow,
 		SkipWarmTier:                 row.SkipWarmTier,
@@ -281,6 +283,15 @@ func (h *Handler) buildAccountResponse(
 		OpenCodeProtocolRules:        openCodeProtocolRulesForRow(row, isOpenCodeAccount),
 		OpenCodeCatalogModels:        openCodeCatalogModelsForRow(row, isOpenCodeAccount),
 		OpenCodeUsage:                openCodeUsageForRow(row, isOpenCodeAccount),
+		VertexAPI:                    isVertexAccount,
+		VertexAuthKind:               vertexAuthKindFromRow(row, isVertexAccount),
+		VertexProjectID:              vertexRowString(row, auth.VertexProjectIDCredentialKey, isVertexAccount),
+		VertexClientEmail:            vertexRowString(row, auth.VertexClientEmailCredentialKey, isVertexAccount),
+		VertexRegion:                 auth.NormalizeVertexRegion(vertexRowString(row, auth.VertexRegionCredentialKey, isVertexAccount)),
+		BedrockAPI:                   isBedrockAccount,
+		BedrockAuthKind:              bedrockAuthKindFromRow(row, isBedrockAccount),
+		BedrockAccessKeyID:           bedrockRowString(row, auth.BedrockAccessKeyIDCredentialKey, isBedrockAccount),
+		BedrockRegion:                auth.NormalizeBedrockRegion(bedrockRowString(row, auth.BedrockRegionCredentialKey, isBedrockAccount)),
 		ClaudeBaseURL:                row.GetCredential(auth.ClaudeBaseURLCredentialKey),
 		AntigravityAuthKind:          antigravityAuthKind,
 		AntigravityDeclaredModels:    antigravityDeclaredModels,

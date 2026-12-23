@@ -26,6 +26,9 @@ func (h *Handler) teamScopeMiddleware() gin.HandlerFunc {
 		if path == "" {
 			path = strings.TrimPrefix(c.Request.URL.Path, "/api/admin")
 		}
+		// FullPath 是路由模板（/accounts/:id），白名单按真实形态书写，
+		// 所以先把参数段归一化成数字占位再匹配；未注册路径保持原样。
+		path = normalizeTeamRoutePath(path)
 
 		allowed := false
 		for _, rule := range teamAllowedRoutes {
@@ -65,8 +68,28 @@ func (h *Handler) teamScopeMiddleware() gin.HandlerFunc {
 	}
 }
 
+// normalizeTeamRoutePath 把路由模板里的参数段（:id、*rest）替换为数字占位，
+// 使白名单能同时表达「只放行数字 ID 的资源路由」和「拒绝同名集合端点」
+// （例如 /accounts/:id 放行，而 /accounts/export 不放行）。
+func normalizeTeamRoutePath(path string) string {
+	if !strings.Contains(path, ":") && !strings.Contains(path, "*") {
+		return path
+	}
+	segments := strings.Split(path, "/")
+	for i, segment := range segments {
+		if strings.HasPrefix(segment, ":") || strings.HasPrefix(segment, "*") {
+			segments[i] = "0"
+		}
+	}
+	return strings.Join(segments, "/")
+}
+
 // teamRouteAssetTable 从已放行的路由路径识别 :id 所属资产表。
+// 注意 /usage/api-keys/:id/... 用的是复数段名，单独匹配，否则该路由的 :id 不会被校验归属。
 func teamRouteAssetTable(path string) string {
+	if strings.Contains(path, "/api-keys/") {
+		return "api_keys"
+	}
 	if strings.Contains(path, "/accounts/") {
 		return "accounts"
 	}
@@ -85,24 +108,24 @@ type teamRouteRule struct {
 var teamAllowedRoutes = []teamRouteRule{
 	// 概览与账号
 	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(stats|health)$`), permission: 0},
-	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(accounts|accounts/[^/]+|accounts/page-stats|accounts/live|accounts/analysis)$`), permission: database.TeamPermManageAccounts},
-	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(accounts/[^/]+/channel-monitor|accounts/[^/]+/openai-responses/balance|accounts/[^/]+/usage|accounts/[^/]+/reset-credits|accounts/[^/]+/wham-daily-usage|accounts/[^/]+/invite/eligibility|accounts/[^/]+/invite/tracking|accounts/[^/]+/scheduled-tests|accounts/[^/]+/antigravity/state|accounts/[^/]+/grok/state)$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(accounts|accounts/[0-9]+|accounts/page-stats|accounts/live|accounts/analysis)$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodGet, pattern: regexp.MustCompile(`^/accounts/[0-9]+/(channel-monitor|openai-responses/balance|usage|reset-credits|wham-daily-usage|invite/eligibility|invite/tracking|scheduled-tests|antigravity/state|grok/state)$`), permission: database.TeamPermManageAccounts},
 	{method: http.MethodPost, pattern: regexp.MustCompile(`^/(accounts|accounts/at|accounts/import|accounts/folder/import|accounts/codex/batch-models|accounts/codex/agent-identity|accounts/codex/agent-identity/import|accounts/openai-responses|accounts/openai-responses/models|accounts/grok|accounts/grok/import|accounts/grok/oauth/device/start|accounts/grok/oauth/device/poll|accounts/grok/oauth/exchange-code|accounts/antigravity|accounts/antigravity/import|accounts/claude/import|accounts/claude/import-tokens|accounts/claude/import-setup-tokens|accounts/claude/oauth/auth-url|accounts/claude/oauth/exchange-code|accounts/claude/oauth/exchange-session-key)$`), permission: database.TeamPermManageAccounts},
-	{method: http.MethodPost, pattern: regexp.MustCompile(`^/accounts/[^/]+/(enable|lock|reset-status|refresh|usage/refresh|subscription/refresh|antigravity/refresh|antigravity/quota|antigravity/sync|grok/sync|oauth/exchange-code|models/sync-upstream|reset-credits)$`), permission: database.TeamPermManageAccounts},
-	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/accounts/[^/]+(/(openai-responses|note|models|credit|model-cooldown-policy|antigravity|grok))?$`), permission: database.TeamPermManageAccounts},
-	{method: http.MethodPut, pattern: regexp.MustCompile(`^/accounts/[^/]+/channel-monitor$`), permission: database.TeamPermManageAccounts},
-	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/accounts/[^/]+$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodPost, pattern: regexp.MustCompile(`^/accounts/[0-9]+/(enable|lock|reset-status|refresh|usage/refresh|subscription/refresh|antigravity/refresh|antigravity/quota|antigravity/sync|grok/sync|oauth/exchange-code|models/sync-upstream|reset-credits)$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/accounts/[0-9]+(/(openai-responses|note|models|credit|model-cooldown-policy|antigravity|grok))?$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodPut, pattern: regexp.MustCompile(`^/accounts/[0-9]+/channel-monitor$`), permission: database.TeamPermManageAccounts},
+	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/accounts/[0-9]+$`), permission: database.TeamPermManageAccounts},
 
 	// 代理池查看与账号代理绑定
 	{method: http.MethodGet, pattern: regexp.MustCompile(`^/proxies$`), permission: database.TeamPermManageProxies},
-	{method: http.MethodPut, pattern: regexp.MustCompile(`^/accounts/[^/]+/proxy$`), permission: database.TeamPermManageProxies},
+	{method: http.MethodPut, pattern: regexp.MustCompile(`^/accounts/[0-9]+/proxy$`), permission: database.TeamPermManageProxies},
 
 	// API Key 与自身用量统计
-	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(keys|keys/[^/]+)$`), permission: database.TeamPermManageKeys},
+	{method: http.MethodGet, pattern: regexp.MustCompile(`^/(keys|keys/[0-9]+)$`), permission: database.TeamPermManageKeys},
 	{method: http.MethodPost, pattern: regexp.MustCompile(`^/keys$`), permission: database.TeamPermManageKeys},
-	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/keys/[^/]+$`), permission: database.TeamPermManageKeys},
-	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/keys/[^/]+$`), permission: database.TeamPermManageKeys},
-	{method: http.MethodGet, pattern: regexp.MustCompile(`^/usage/(stats|api-keys|api-keys/[^/]+/accounts|logs|logs/error-summary|chart-data|logs/cleanup-preview)$`), permission: database.TeamPermViewUsage},
+	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/keys/[0-9]+$`), permission: database.TeamPermManageKeys},
+	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/keys/[0-9]+$`), permission: database.TeamPermManageKeys},
+	{method: http.MethodGet, pattern: regexp.MustCompile(`^/usage/(stats|api-keys|api-keys/[0-9]+/accounts|logs|logs/error-summary|chart-data|logs/cleanup-preview)$`), permission: database.TeamPermViewUsage},
 
 	// 子管理自身会话信息
 	{method: http.MethodGet, pattern: regexp.MustCompile(`^/team/me$`), permission: 0},
@@ -110,8 +133,8 @@ var teamAllowedRoutes = []teamRouteRule{
 	// 允许再创建下级子代理时开放的团队管理端点
 	{method: http.MethodGet, pattern: regexp.MustCompile(`^/teams$`), permission: database.TeamPermManageSubAdmins},
 	{method: http.MethodPost, pattern: regexp.MustCompile(`^/teams$`), permission: database.TeamPermManageSubAdmins},
-	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/teams/[^/]+$`), permission: database.TeamPermManageSubAdmins},
-	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/teams/[^/]+$`), permission: database.TeamPermManageSubAdmins},
+	{method: http.MethodPatch, pattern: regexp.MustCompile(`^/teams/[0-9]+$`), permission: database.TeamPermManageSubAdmins},
+	{method: http.MethodDelete, pattern: regexp.MustCompile(`^/teams/[0-9]+$`), permission: database.TeamPermManageSubAdmins},
 }
 
 // teamPermissions 返回当前子管理的权限位；非子管理返回全部权限。
@@ -151,6 +174,61 @@ func (h *Handler) teamOwnershipError(c *gin.Context, table string, id int64) boo
 		return true
 	}
 	return false
+}
+
+// teamFilterAccountIDs 把调用方自带的账号 id 收敛到当前子管理的可见范围。
+// 集合型读接口（live / page-stats / health-bars 等）直接信任 ids 参数会造成跨租户读取，
+// 所以一律先过这里；Root 不受限。
+func (h *Handler) teamFilterAccountIDs(c *gin.Context, ids []int64) ([]int64, bool) {
+	memberID := teamMemberID(c)
+	if memberID == 0 || len(ids) == 0 {
+		return ids, true
+	}
+	scope, err := h.db.ListTeamAssetIDs(c.Request.Context(), memberID)
+	if err != nil {
+		writeInternalError(c, err)
+		return nil, false
+	}
+	allowed := make(map[int64]struct{}, len(scope.AccountIDs))
+	for _, id := range scope.AccountIDs {
+		allowed[id] = struct{}{}
+	}
+	filtered := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := allowed[id]; ok {
+			filtered = append(filtered, id)
+		}
+	}
+	return filtered, true
+}
+
+// teamFilterSnapshot 返回只含当前子管理名下账号的快照副本。汇总与 facets 会被重建，
+// 调用方必须把它当成一次性视图，不能写回共享缓存。
+func (h *Handler) teamFilterSnapshot(c *gin.Context, snapshot *accountListSnapshot) (*accountListSnapshot, bool) {
+	if snapshot == nil {
+		return nil, true
+	}
+	scope, err := h.db.ListTeamAssetIDs(c.Request.Context(), teamMemberID(c))
+	if err != nil {
+		writeInternalError(c, err)
+		return nil, false
+	}
+	allowed := make(map[int64]struct{}, len(scope.AccountIDs))
+	for _, id := range scope.AccountIDs {
+		allowed[id] = struct{}{}
+	}
+	items := make([]*accountListSnapshotItem, 0, len(snapshot.Items))
+	for _, item := range snapshot.Items {
+		if item == nil {
+			continue
+		}
+		if _, ok := allowed[item.ID]; ok {
+			items = append(items, item)
+		}
+	}
+	clone := *snapshot
+	clone.Items = items
+	return &clone, true
 }
 
 // teamFilterAccounts 在响应写出前按归属过滤账号列表。

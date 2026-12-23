@@ -156,7 +156,9 @@ export default function TestConnectionModal({
   const isKiroAccount = Boolean(account.kiro_api);
   // OpenCode 用账号白名单或同步的模型目录，测试模型优先取 OpenCode 渠道测连设置。
   const isOpenCodeAccount = Boolean(account.opencode_api);
-  const isCodexOAuthAccount = !isClaudeAccount && !isOpenAIResponsesAccount && !isAntigravityAccount && !isKiroAccount && !isOpenCodeAccount;
+  // Bedrock 用账号白名单或内置目录，测试模型优先取 Bedrock 渠道测连设置。
+  const isBedrockAccount = Boolean(account.bedrock_api);
+  const isCodexOAuthAccount = !isClaudeAccount && !isOpenAIResponsesAccount && !isAntigravityAccount && !isKiroAccount && !isOpenCodeAccount && !isBedrockAccount;
   const supportsModelDetector = isCodexOAuthAccount || isClaudeAccount || Boolean(account.openai_responses_api && !account.grok_api);
 
   const modelSelectOptions = useMemo(() => {
@@ -234,6 +236,28 @@ export default function TestConnectionModal({
             ocModels.find((item) => item.toLowerCase() === "glm-5.3") ??
             ocModels[0];
           const nextModels = uniqueTestModels(ocModels, pick, false);
+          setModelOptions(nextModels);
+          setSelectedModel((current) => nextModels.includes(current) ? current : nextModels[0] || "");
+          return;
+        }
+
+        if (isBedrockAccount) {
+          let preferred = "";
+          try {
+            const channelSettings = await api.getChannelTestSettings();
+            if (!active) return;
+            preferred = channelSettings.bedrock?.test_model ?? "";
+            setTestContent(channelSettings.bedrock?.test_content || channelSettings.default_test_content || "hi");
+          } catch {
+            /* 渠道测试设置读不到就按账号目录自动选 */
+          }
+          if (!active) return;
+          const bedrockModels = uniqueTestModels(account.models ?? [], undefined, false);
+          const pick =
+            bedrockModels.find((item) => item.toLowerCase() === preferred.toLowerCase()) ??
+            bedrockModels.find((item) => item.toLowerCase().includes("sonnet")) ??
+            bedrockModels[0];
+          const nextModels = uniqueTestModels(bedrockModels, pick, false);
           setModelOptions(nextModels);
           setSelectedModel((current) => nextModels.includes(current) ? current : nextModels[0] || "");
           return;
@@ -338,6 +362,10 @@ export default function TestConnectionModal({
           const fallbackModels = openCodeConnectionTestModels(account);
           setModelOptions(fallbackModels);
           setSelectedModel((current) => fallbackModels.includes(current) ? current : fallbackModels[0] || "");
+        } else if (isBedrockAccount) {
+          const fallbackModels = uniqueTestModels(account.models ?? [], undefined, false);
+          setModelOptions(fallbackModels);
+          setSelectedModel((current) => fallbackModels.includes(current) ? current : fallbackModels[0] || "");
         } else if (isOpenAIResponsesAccount) {
           const accountModels = (account.models ?? []).filter(
             isConnectionTestModel,
@@ -370,7 +398,7 @@ export default function TestConnectionModal({
     return () => {
       active = false;
     };
-  }, [account.antigravity_quota, account.claude_api, account.grok_models, account.model_mapping, account.models, account.opencode_catalog_models, isAntigravityAccount, isClaudeAccount, isGrokAccount, isKiroAccount, isOpenAIResponsesAccount, isOpenCodeAccount]);
+  }, [account.antigravity_quota, account.bedrock_api, account.claude_api, account.grok_models, account.model_mapping, account.models, account.opencode_catalog_models, isAntigravityAccount, isBedrockAccount, isClaudeAccount, isGrokAccount, isKiroAccount, isOpenAIResponsesAccount, isOpenCodeAccount]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

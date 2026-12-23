@@ -213,6 +213,7 @@ func (h *Handler) ImportClaudeSetupTokens(c *gin.Context) {
 		item.ID = created.ID
 		item.Email = created.Email
 		item.Warnings = append(item.Warnings, created.Warnings...)
+		h.teamTagCreatedAccounts(c, []int64{created.ID})
 		if len(missingGroups) > 0 {
 			item.Warnings = append(item.Warnings, "部分分组未找到: "+strings.Join(missingGroups, ", "))
 		}

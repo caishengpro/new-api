@@ -73,7 +73,7 @@ func TestRegisterImportedProxiesDedupsAndSkipsInvalid(t *testing.T) {
 		{refreshToken: "rt-5"},
 	}
 
-	outcome, err := handler.registerImportedProxies(context.Background(), tokens)
+	outcome, err := handler.registerImportedProxies(context.Background(), tokens, 0)
 	if err != nil {
 		t.Fatalf("registerImportedProxies: %v", err)
 	}
@@ -106,11 +106,11 @@ func TestRegisterImportedProxiesIsIdempotent(t *testing.T) {
 		return []importToken{{refreshToken: "rt-1", proxyURL: "http://127.0.0.1:8080"}}
 	}
 
-	first, err := handler.registerImportedProxies(context.Background(), newTokens())
+	first, err := handler.registerImportedProxies(context.Background(), newTokens(), 0)
 	if err != nil {
 		t.Fatalf("first registerImportedProxies: %v", err)
 	}
-	second, err := handler.registerImportedProxies(context.Background(), newTokens())
+	second, err := handler.registerImportedProxies(context.Background(), newTokens(), 0)
 	if err != nil {
 		t.Fatalf("second registerImportedProxies: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestRegisterImportedProxiesReloadsPoolSoAccountsAreSchedulable(t *testing.T
 	}
 
 	tokens := []importToken{{refreshToken: "rt-1", proxyURL: "http://127.0.0.1:8080"}}
-	outcome, err := handler.registerImportedProxies(context.Background(), tokens)
+	outcome, err := handler.registerImportedProxies(context.Background(), tokens, 0)
 	if err != nil {
 		t.Fatalf("registerImportedProxies: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestRegisterImportedProxiesWarnsWhenTargetProxyIsDisabled(t *testing.T) {
 	}
 
 	tokens := []importToken{{refreshToken: "rt-1", proxyURL: "http://127.0.0.1:8080"}}
-	outcome, err := handler.registerImportedProxies(context.Background(), tokens)
+	outcome, err := handler.registerImportedProxies(context.Background(), tokens, 0)
 	if err != nil {
 		t.Fatalf("registerImportedProxies: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestRegisterImportedProxiesWarnsWhenSourceMarkedDisabled(t *testing.T) {
 		// 老文件不带 proxy_enabled,按启用处理,不该计入告警。
 		{refreshToken: "rt-3", proxyURL: "http://127.0.0.1:8082"},
 	}
-	outcome, err := handler.registerImportedProxies(context.Background(), tokens)
+	outcome, err := handler.registerImportedProxies(context.Background(), tokens, 0)
 	if err != nil {
 		t.Fatalf("registerImportedProxies: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestRegisterImportedProxiesRejectsWholeBatchOverCap(t *testing.T) {
 		})
 	}
 
-	outcome, err := handler.registerImportedProxies(context.Background(), tokens)
+	outcome, err := handler.registerImportedProxies(context.Background(), tokens, 0)
 	if err != nil {
 		t.Fatalf("registerImportedProxies: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestRegisterImportedProxiesFailsWhenPoolReloadFails(t *testing.T) {
 	handler.store = brokenStore
 
 	tokens := []importToken{{refreshToken: "rt-1", proxyURL: "http://127.0.0.1:8080"}}
-	if _, err := handler.registerImportedProxies(context.Background(), tokens); err == nil {
+	if _, err := handler.registerImportedProxies(context.Background(), tokens, 0); err == nil {
 		t.Fatal("registerImportedProxies returned nil error, want the import to abort")
 	}
 	// 代理已经落表是预期的(下次导入会 ON CONFLICT 跳过),关键是调用方拿到错误

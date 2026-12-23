@@ -2039,12 +2039,14 @@ const (
 	UpstreamChannelClaude      = "claude"
 	UpstreamChannelKiro        = "kiro"
 	UpstreamChannelOpenCode    = "opencode"
+	UpstreamChannelVertex      = "vertex"
+	UpstreamChannelBedrock     = "bedrock"
 )
 
 // IsValidUpstreamChannel 判断是否为已注册的非空上游渠道标识。
 func IsValidUpstreamChannel(channel string) bool {
 	switch strings.ToLower(strings.TrimSpace(channel)) {
-	case UpstreamChannelCodex, UpstreamChannelGrok, UpstreamChannelAntigravity, UpstreamChannelClaude, UpstreamChannelKiro, UpstreamChannelOpenCode:
+	case UpstreamChannelCodex, UpstreamChannelGrok, UpstreamChannelAntigravity, UpstreamChannelClaude, UpstreamChannelKiro, UpstreamChannelOpenCode, UpstreamChannelVertex, UpstreamChannelBedrock:
 		return true
 	}
 	return false
@@ -2065,6 +2067,10 @@ func (l APIKeyLimits) ResolveUpstreamChannel() string {
 		return UpstreamChannelKiro
 	case UpstreamChannelOpenCode:
 		return UpstreamChannelOpenCode
+	case UpstreamChannelVertex:
+		return UpstreamChannelVertex
+	case UpstreamChannelBedrock:
+		return UpstreamChannelBedrock
 	}
 	return UpstreamChannelAuto
 }
@@ -2083,9 +2089,13 @@ func accountChannelFilterSQL(channel, upstreamTypeExpr string) string {
 		return ` AND ` + upstreamTypeExpr + ` = 'kiro'`
 	case UpstreamChannelOpenCode:
 		return ` AND ` + upstreamTypeExpr + ` = 'opencode'`
+	case UpstreamChannelVertex:
+		return ` AND ` + upstreamTypeExpr + ` = 'vertex'`
+	case UpstreamChannelBedrock:
+		return ` AND ` + upstreamTypeExpr + ` = 'bedrock'`
 	case UpstreamChannelCodex:
 		// Blank legacy rows and OpenAI Responses relays remain in the Codex view.
-		return ` AND ` + upstreamTypeExpr + ` NOT IN ('grok', 'antigravity', 'claude', 'kiro', 'opencode')`
+		return ` AND ` + upstreamTypeExpr + ` NOT IN ('grok', 'antigravity', 'claude', 'kiro', 'opencode', 'vertex', 'bedrock')`
 	default:
 		return ""
 	}
@@ -5796,15 +5806,25 @@ func (db *DB) usageRangeTotals(ctx context.Context, plan usageHourlyPlan, channe
 
 // CountTodayRequestsByChannel 统计今日各渠道请求数（与 GetUsageStats 的"今日"口径一致：
 // 本地今日零点起、排除 499）。供仪表盘账号池概览按渠道展示。
-func (db *DB) CountTodayRequestsByChannel(ctx context.Context) (map[string]int64, error) {
+// teamKeyIDs 非空时只统计这些 API Key 的日志（子管理隔离）；nil 表示全站。
+func (db *DB) CountTodayRequestsByChannel(ctx context.Context, teamKeyIDs []int64) (map[string]int64, error) {
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	where := "created_at >= " + db.ph(1) + " AND status_code <> 499 AND TRIM(COALESCE(internal_reason, '')) = ''"
+	args := []interface{}{db.timeArg(todayStart)}
+	if len(teamKeyIDs) > 0 {
+		placeholders := make([]string, 0, len(teamKeyIDs))
+		for _, id := range teamKeyIDs {
+			placeholders = append(placeholders, db.ph(len(args)+1))
+			args = append(args, id)
+		}
+		where += " AND api_key_id IN (" + strings.Join(placeholders, ",") + ")"
+	}
 	rows, err := db.conn.QueryContext(ctx, `
 		SELECT COALESCE(channel, ''), COUNT(*)
 		FROM usage_logs
-		WHERE created_at >= $1 AND status_code <> 499
-		  AND TRIM(COALESCE(internal_reason, '')) = ''
-		GROUP BY 1`, db.timeArg(todayStart))
+		WHERE `+where+`
+		GROUP BY 1`, args...)
 	if err != nil {
 		return nil, err
 	}

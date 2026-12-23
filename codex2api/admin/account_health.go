@@ -29,6 +29,10 @@ func (h *Handler) GetAccountHealthBars(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "ids 参数无效")
 		return
 	}
+	ids, ok := h.teamFilterAccountIDs(c, ids)
+	if !ok {
+		return
+	}
 
 	buckets, err := h.db.GetAccountsHealthBucketsByIDs(
 		ctx,

@@ -9,7 +9,7 @@ import type { ChartModelPoint, StatsChannelCounts } from '../../types'
 import { cn } from '@/lib/utils'
 
 export interface ChannelBreakdownEntry {
-  key: 'codex' | 'grok' | 'antigravity' | 'claude' | 'kiro' | 'opencode'
+  key: 'codex' | 'grok' | 'antigravity' | 'claude' | 'kiro' | 'opencode' | 'vertex' | 'bedrock'
   label: string
   counts: StatsChannelCounts
 }

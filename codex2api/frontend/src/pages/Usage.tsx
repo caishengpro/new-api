@@ -2565,12 +2565,12 @@ export default function Usage() {
                               )}
                               onClick={() => toggleModelFilter(log.model)}
                             >
-                              {(log.channel === 'codex' || log.channel === 'grok' || log.channel === 'antigravity' || log.channel === 'claude' || log.channel === 'kiro' || log.channel === 'opencode') && (
+                              {(log.channel === 'codex' || log.channel === 'grok' || log.channel === 'antigravity' || log.channel === 'claude' || log.channel === 'kiro' || log.channel === 'opencode' || log.channel === 'vertex' || log.channel === 'bedrock') && (
                                 <ChannelLogo
                                   channel={log.channel}
                                   size={13}
                                   className="shrink-0"
-                                  title={log.channel === 'grok' ? 'Grok' : log.channel === 'antigravity' ? 'Antigravity' : log.channel === 'claude' ? 'Claude' : log.channel === 'kiro' ? 'Kiro' : log.channel === 'opencode' ? 'OpenCode' : 'Codex'}
+                                  title={log.channel === 'grok' ? 'Grok' : log.channel === 'antigravity' ? 'Antigravity' : log.channel === 'claude' ? 'Claude' : log.channel === 'kiro' ? 'Kiro' : log.channel === 'opencode' ? 'OpenCode' : log.channel === 'vertex' ? 'Vertex AI' : log.channel === 'bedrock' ? 'AWS Bedrock' : 'Codex'}
                                 />
                               )}
                               <span className="min-w-0 truncate">{log.model || '-'}</span>
@@ -2814,12 +2814,12 @@ export default function Usage() {
                                 )}
                                 onClick={() => toggleModelFilter(log.model)}
                               >
-                                {(log.channel === 'codex' || log.channel === 'grok' || log.channel === 'antigravity' || log.channel === 'claude' || log.channel === 'kiro' || log.channel === 'opencode') && (
+                                {(log.channel === 'codex' || log.channel === 'grok' || log.channel === 'antigravity' || log.channel === 'claude' || log.channel === 'kiro' || log.channel === 'opencode' || log.channel === 'vertex' || log.channel === 'bedrock') && (
                                   <ChannelLogo
                                     channel={log.channel}
                                     size={13}
                                     className="shrink-0"
-                                    title={log.channel === 'grok' ? 'Grok' : log.channel === 'antigravity' ? 'Antigravity' : log.channel === 'claude' ? 'Claude' : log.channel === 'kiro' ? 'Kiro' : log.channel === 'opencode' ? 'OpenCode' : 'Codex'}
+                                    title={log.channel === 'grok' ? 'Grok' : log.channel === 'antigravity' ? 'Antigravity' : log.channel === 'claude' ? 'Claude' : log.channel === 'kiro' ? 'Kiro' : log.channel === 'opencode' ? 'OpenCode' : log.channel === 'vertex' ? 'Vertex AI' : log.channel === 'bedrock' ? 'AWS Bedrock' : 'Codex'}
                                   />
                                 )}
                                 <span className="max-w-[220px] truncate">{log.model || '-'}</span>

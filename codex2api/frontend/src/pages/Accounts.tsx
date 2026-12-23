@@ -60,6 +60,8 @@ import AntigravityAccounts from "./AntigravityAccounts";
 import ClaudeAccounts from "./ClaudeAccounts";
 import KiroAccounts from "./KiroAccounts";
 import OpenCodeAccounts from "./OpenCodeAccounts";
+import VertexAccounts from "./VertexAccounts";
+import BedrockAccounts from "./BedrockAccounts";
 import { mergeAccountLiveState, useAccountLiveState } from "../hooks/useAccountLiveState";
 import PageHeader from "../components/PageHeader";
 import {
@@ -1827,7 +1829,11 @@ export default function Accounts() {
           ? "kiro"
           : normalizedPath.endsWith("/accounts/opencode")
             ? "opencode"
-            : "codex";
+            : normalizedPath.endsWith("/accounts/vertex")
+              ? "vertex"
+              : normalizedPath.endsWith("/accounts/bedrock")
+                ? "bedrock"
+                : "codex";
   const { channels: visibleChannels, isChannelVisible } = useVisibleChannels();
   // 设置页隐藏了某个渠道后，直接打开它的账号路由要回落到 Codex 视图。
   useEffect(() => {
@@ -1846,7 +1852,11 @@ export default function Accounts() {
                 ? "/accounts/kiro"
                 : view === "opencode"
                   ? "/accounts/opencode"
-                  : "/accounts",
+                  : view === "vertex"
+                    ? "/accounts/vertex"
+                    : view === "bedrock"
+                      ? "/accounts/bedrock"
+                      : "/accounts",
       );
     },
     [navigate],
@@ -6446,6 +6456,8 @@ export default function Accounts() {
           ["claude", t("accounts.providerViewClaude")],
           ["kiro", t("accounts.providerViewKiro")],
           ["opencode", t("accounts.providerViewOpenCode", { defaultValue: "OpenCode" })],
+          ["vertex", t("accounts.providerViewVertex", { defaultValue: "Vertex AI" })],
+          ["bedrock", t("accounts.providerViewBedrock", { defaultValue: "AWS Bedrock" })],
         ] as const
       ).filter(([key]) => visibleChannels.includes(key)),
     [t, visibleChannels],
@@ -6551,6 +6563,22 @@ export default function Accounts() {
     return (
       <div key="provider-opencode" className="animate-channel-switch-in">
         <OpenCodeAccounts headerSlot={providerSwitcher} />
+      </div>
+    );
+  }
+
+  if (providerView === "vertex") {
+    return (
+      <div key="provider-vertex" className="animate-channel-switch-in">
+        <VertexAccounts headerSlot={providerSwitcher} />
+      </div>
+    );
+  }
+
+  if (providerView === "bedrock") {
+    return (
+      <div key="provider-bedrock" className="animate-channel-switch-in">
+        <BedrockAccounts headerSlot={providerSwitcher} />
       </div>
     );
   }

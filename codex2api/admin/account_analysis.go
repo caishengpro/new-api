@@ -130,6 +130,24 @@ func (h *Handler) GetAccountAnalysis(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
+	// 子管理只统计自己名下的账号：共享缓存里是全池快照，必须先按归属裁剪再聚合，
+	// 否则配额/恢复曲线会泄露他人账号的数量与用量。
+	if memberID := teamMemberID(c); memberID != 0 {
+		snapshot, snapErr := h.getAccountListSnapshot(ctx, channel)
+		if snapErr != nil {
+			writeInternalError(c, snapErr)
+			return
+		}
+		scoped, ok := h.teamFilterSnapshot(c, snapshot)
+		if !ok {
+			return
+		}
+		traffic, trafficState := h.getAccountAnalysisTrafficNonBlocking(channel)
+		result := buildAccountAnalysis(scoped, traffic, time.Now())
+		result.StatsState = combineAccountStatsState(scoped.StatsState, trafficState)
+		c.JSON(http.StatusOK, result)
+		return
+	}
 	result, err := h.getAccountAnalysis(ctx, channel)
 	if err != nil {
 		writeInternalError(c, err)

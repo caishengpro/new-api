@@ -59,12 +59,12 @@ func importedProxyLabel() string {
 
 // registerImportedProxies 是 Codex 导入条目的入口，把 importToken 上的代理三件套
 // 投影成通用绑定后交给 registerImportedProxyBindings，再把规范化结果写回条目。
-func (h *Handler) registerImportedProxies(ctx context.Context, tokens []importToken) (importProxyOutcome, error) {
+func (h *Handler) registerImportedProxies(ctx context.Context, tokens []importToken, memberID int64) (importProxyOutcome, error) {
 	bindings := make([]importProxyBinding, len(tokens))
 	for i := range tokens {
 		bindings[i] = importProxyBinding{url: tokens[i].proxyURL, enabled: tokens[i].proxyEnabled}
 	}
-	outcome, err := h.registerImportedProxyBindings(ctx, bindings)
+	outcome, err := h.registerImportedProxyBindings(ctx, bindings, memberID)
 	for i := range tokens {
 		tokens[i].proxyURL = bindings[i].url
 	}
@@ -78,7 +78,7 @@ func (h *Handler) registerImportedProxies(ctx context.Context, tokens []importTo
 // 一个「已在 managedProxySet、却不在 proxyPoolSet」的 URL，就会被判定为无可用
 // 出口而整批不可调度；先写账号再同步代理池正好会开出这样一个窗口。同步失败按
 // 错误返回，由调用方中止整次导入——继续导入只会写出一批不可调度的账号。
-func (h *Handler) registerImportedProxyBindings(ctx context.Context, bindings []importProxyBinding) (importProxyOutcome, error) {
+func (h *Handler) registerImportedProxyBindings(ctx context.Context, bindings []importProxyBinding, memberID int64) (importProxyOutcome, error) {
 	var outcome importProxyOutcome
 
 	// 收集 + 校验 + 去重。非法条目跳过而不是整批 400：一条烂代理不该毁掉整个
@@ -128,7 +128,12 @@ func (h *Handler) registerImportedProxyBindings(ctx context.Context, bindings []
 		return outcome, nil
 	}
 
-	inserted, err := h.db.InsertProxies(ctx, ordered, importedProxyLabel())
+	// 子管理导入的代理必须归属到它自己名下，否则这批出口在代理管理页对它不可见。
+	var teamMemberID *int64
+	if memberID != 0 {
+		teamMemberID = &memberID
+	}
+	inserted, err := h.db.InsertProxiesWithTeam(ctx, ordered, importedProxyLabel(), teamMemberID)
 	if err != nil {
 		return outcome, fmt.Errorf("写入代理表失败: %w", err)
 	}

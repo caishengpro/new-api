@@ -1,6 +1,6 @@
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 export type ISODateString = string
-export type UpstreamChannel = 'codex' | 'grok' | 'antigravity' | 'claude' | 'kiro' | 'opencode'
+export type UpstreamChannel = 'codex' | 'grok' | 'antigravity' | 'claude' | 'kiro' | 'opencode' | 'vertex' | 'bedrock'
 
 export type ChannelMonitorStatus = 'unknown' | 'operational' | 'degraded' | 'failed'
 export type ChannelMonitorBillingStatus = 'unknown' | 'ok' | 'unsupported' | 'failed'
@@ -104,12 +104,16 @@ export interface ChannelTestSettingsResponse {
   claude: ChannelTestSettings
   kiro: ChannelTestSettings
   opencode: ChannelTestSettings
+  vertex: ChannelTestSettings
+  bedrock: ChannelTestSettings
   default_test_content: string
   default_test_concurrency: number
-  model_choices?: Partial<Record<'antigravity' | 'claude' | 'kiro' | 'opencode', string[]>>
+  model_choices?: Partial<Record<'antigravity' | 'claude' | 'kiro' | 'opencode' | 'vertex' | 'bedrock', string[]>>
 }
 
 export type OpenCodeMode = 'go' | 'zen'
+export type VertexAuthKind = 'service_account' | 'api_key'
+export type BedrockAuthKind = 'access_key' | 'api_key'
 export type OpenCodeModelPreviewRequest =
   | { account_id: number }
   | { api_key: string; mode: OpenCodeMode; base_url?: string; proxy_url?: string; custom_headers?: Record<string, string> }
@@ -514,6 +518,19 @@ export interface AccountRow {
   opencode_protocol_rules?: OpenCodeProtocolRule[]
   opencode_catalog_models?: string[]
   opencode_usage?: OpenCodeUsageSnapshot
+  /** Vertex AI 渠道账号（GCP Service Account 或 Express API Key）。 */
+  vertex_api?: boolean
+  /** Vertex 接入形态：service_account / api_key。 */
+  vertex_auth_kind?: VertexAuthKind | string
+  vertex_project_id?: string
+  vertex_client_email?: string
+  vertex_region?: string
+  /** AWS Bedrock 渠道账号（IAM Access Key 或 Bedrock API Key）。 */
+  bedrock_api?: boolean
+  /** Bedrock 接入形态：access_key / api_key。 */
+  bedrock_auth_kind?: BedrockAuthKind | string
+  bedrock_access_key_id?: string
+  bedrock_region?: string
   /** Kiro 套餐标识（按订阅标题归一）：kiro free / pro / pro+ / max / power / student。 */
   kiro_plan?: string
   /** Claude 凭据形态(仅 Claude 账号有值)。 */
@@ -719,6 +736,10 @@ export interface AccountListSummary {
   kiro_auth_kinds?: Record<string, number>
   /** OpenCode 渠道:按 go / zen 模式计数。 */
   opencode_modes?: Record<string, number>
+  /** Vertex 渠道:按 service_account / api_key 接入形态计数。 */
+  vertex_auth_kinds?: Record<string, number>
+  /** Bedrock 渠道:按 access_key / api_key 接入形态计数。 */
+  bedrock_auth_kinds?: Record<string, number>
   /** 健康档为 banned 的账号数（与 health_tier=banned 筛选同口径）。 */
   health_banned?: number
   subscription_unlocked: number

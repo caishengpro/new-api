@@ -93,15 +93,16 @@ func TestCredentialCrypto_BackwardCompat_PlaintextRows(t *testing.T) {
 func TestCredentialCrypto_WrongKey_FailsClosed(t *testing.T) {
 	setCredEncryptionKeyForTest("key-A")
 	enc := encryptCredentialValue("access_token", "secret")
-	// 换密钥后解密失败,返回原密文(而非明文),账号需重导——不误当明文用。
+	// 换密钥后解密失败必须 fail closed:返回空值,既不误当明文,也不把密文
+	// 原样交给上游当令牌发出去。账号需重导。
 	setCredEncryptionKeyForTest("key-B")
 	defer setCredEncryptionKeyForTest("")
 	got := decryptCredentialValue("access_token", enc)
 	if got == "secret" {
 		t.Fatal("错误密钥不应解出明文")
 	}
-	if !strings.HasPrefix(got, credEncPrefix) {
-		t.Fatal("解密失败应返回原密文")
+	if got != "" {
+		t.Fatalf("解密失败应返回空值,实际 %q", got)
 	}
 }
 

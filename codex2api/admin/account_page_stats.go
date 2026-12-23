@@ -50,6 +50,15 @@ func (h *Handler) GetAccountPageStats(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "ids 最多允许 500 个")
 		return
 	}
+	// ids 由调用方指定，子管理只能读取自己名下账号的用量与计费。
+	ids, ok := h.teamFilterAccountIDs(c, ids)
+	if !ok {
+		return
+	}
+	if len(ids) == 0 {
+		c.JSON(http.StatusOK, gin.H{"stats": map[int64]accountPageStatsItem{}})
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()

@@ -24,6 +24,8 @@ func (db *DB) ListAccountListProjection(ctx context.Context, channel string) ([]
 			claude_usage_probe_at text, claude_usage_probe_error text,
 			claude_auth_kind text, kiro_auth_kind text, kiro_login_source text, kiro_usage text,
 			opencode_mode text, opencode_anthropic_base_url text, opencode_protocol_rules text, opencode_catalog_models text, opencode_usage text,
+			client_email text, vertex_region text, vertex_auth_kind text,
+			bedrock_region text, bedrock_auth_kind text, bedrock_access_key_id text,
 			subscription_expires_at text, subscription_sync_state text, subscription_grace_until text
 		)`
 	credentialColumns := `
@@ -53,6 +55,12 @@ func (db *DB) ListAccountListProjection(ctx context.Context, channel string) ([]
 		COALESCE(account_public.opencode_protocol_rules, ''),
 		COALESCE(account_public.opencode_catalog_models, ''),
 		COALESCE(account_public.opencode_usage, ''),
+		COALESCE(account_public.client_email, ''),
+		COALESCE(account_public.vertex_region, ''),
+		COALESCE(account_public.vertex_auth_kind, ''),
+		COALESCE(account_public.bedrock_region, ''),
+		COALESCE(account_public.bedrock_auth_kind, ''),
+		COALESCE(account_public.bedrock_access_key_id, ''),
 		COALESCE(account_public.subscription_expires_at, ''),
 		COALESCE(account_public.subscription_sync_state, ''),
 		COALESCE(account_public.subscription_grace_until, '')`
@@ -86,6 +94,12 @@ func (db *DB) ListAccountListProjection(ctx context.Context, channel string) ([]
 			COALESCE(json_extract(credentials, '$.opencode_protocol_rules'), ''),
 			COALESCE(json_extract(credentials, '$.opencode_catalog_models'), ''),
 			COALESCE(json_extract(credentials, '$.opencode_usage'), ''),
+			COALESCE(json_extract(credentials, '$.client_email'), ''),
+			COALESCE(json_extract(credentials, '$.vertex_region'), ''),
+			COALESCE(json_extract(credentials, '$.vertex_auth_kind'), ''),
+			COALESCE(json_extract(credentials, '$.bedrock_region'), ''),
+			COALESCE(json_extract(credentials, '$.bedrock_auth_kind'), ''),
+			COALESCE(json_extract(credentials, '$.bedrock_access_key_id'), ''),
 			COALESCE(json_extract(credentials, '$.subscription_expires_at'), ''),
 			COALESCE(json_extract(credentials, '$.subscription_sync_state'), ''),
 			COALESCE(json_extract(credentials, '$.subscription_grace_until'), '')`
@@ -132,6 +146,8 @@ func scanAccountListProjection(scanner accountProjectionScanner) (*AccountRow, e
 	var claudeUsageProbeAt, claudeUsageProbeError, claudeAuthKind string
 	var kiroAuthKind, kiroLoginSource, kiroUsage string
 	var openCodeMode, openCodeAnthropicBaseURL, openCodeProtocolRules, openCodeCatalogModels, openCodeUsage string
+	var clientEmail, vertexRegion, vertexAuthKind string
+	var bedrockRegion, bedrockAuthKind, bedrockAccessKeyID string
 	var subscriptionExpiresAt, subscriptionSyncState, subscriptionGraceUntil string
 	var modelsRaw interface{}
 	var modelsSource string
@@ -147,6 +163,8 @@ func scanAccountListProjection(scanner accountProjectionScanner) (*AccountRow, e
 		&claudeUsageProbeAt, &claudeUsageProbeError, &claudeAuthKind,
 		&kiroAuthKind, &kiroLoginSource, &kiroUsage,
 		&openCodeMode, &openCodeAnthropicBaseURL, &openCodeProtocolRules, &openCodeCatalogModels, &openCodeUsage,
+		&clientEmail, &vertexRegion, &vertexAuthKind,
+		&bedrockRegion, &bedrockAuthKind, &bedrockAccessKeyID,
 		&subscriptionExpiresAt, &subscriptionSyncState, &subscriptionGraceUntil,
 	); err != nil {
 		return nil, fmt.Errorf("扫描账号列表投影失败: %w", err)
@@ -219,6 +237,12 @@ func scanAccountListProjection(scanner accountProjectionScanner) (*AccountRow, e
 		"opencode_protocol_rules":     openCodeProtocolRules,
 		"opencode_catalog_models":     openCodeCatalogModels,
 		"opencode_usage":              openCodeUsage,
+		"client_email":                clientEmail,
+		"vertex_region":               vertexRegion,
+		"vertex_auth_kind":            vertexAuthKind,
+		"bedrock_region":              bedrockRegion,
+		"bedrock_auth_kind":           bedrockAuthKind,
+		"bedrock_access_key_id":       bedrockAccessKeyID,
 	} {
 		if trimmed := strings.TrimSpace(value); trimmed != "" && trimmed != "{}" {
 			row.Credentials[key] = trimmed

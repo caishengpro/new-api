@@ -681,7 +681,7 @@ func (h *Handler) BatchImportGrokAccounts(c *gin.Context) {
 		for i, content := range req.Files {
 			proxyBindings[i] = grokFileProxyBinding(content)
 		}
-		proxyOutcome, err = h.registerImportedProxyBindings(ctx, proxyBindings)
+		proxyOutcome, err = h.registerImportedProxyBindings(ctx, proxyBindings, teamMemberID(c))
 		if err != nil {
 			writeError(c, http.StatusInternalServerError, err.Error())
 			return
@@ -826,5 +826,6 @@ func (h *Handler) BatchImportGrokAccounts(c *gin.Context) {
 	if err := h.bindImportedAccountGroups(ctx, createdIDs, groupIDs); err != nil {
 		response["group_bind_error"] = err.Error()
 	}
+	h.teamTagCreatedAccounts(c, createdIDs)
 	writeLocalizedJSON(c, http.StatusOK, response)
 }

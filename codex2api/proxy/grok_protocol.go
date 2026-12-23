@@ -2374,6 +2374,12 @@ func ExecuteRelayStyleProtocolRequest(ctx context.Context, account *auth.Account
 	if account != nil && account.IsOpenCode() {
 		return ExecuteOpenCodeProtocolRequest(ctx, account, inbound, inboundBody, responsesBody, proxyOverride, headers)
 	}
+	if account != nil && account.IsVertex() {
+		return ExecuteVertexProtocolRequest(ctx, account, inbound, inboundBody, responsesBody, proxyOverride, headers)
+	}
+	if account != nil && account.IsBedrock() {
+		return ExecuteBedrockProtocolRequest(ctx, account, inbound, inboundBody, responsesBody, proxyOverride, headers)
+	}
 	if account != nil && account.IsKiro() {
 		if len(responsesBody) == 0 {
 			responsesBody = inboundBody
@@ -2397,6 +2403,12 @@ func relayUpstreamEndpointForProtocol(account *auth.Account, inbound GrokProtoco
 	}
 	if account != nil && account.IsOpenCode() {
 		return ResolveOpenCodeUpstreamRoute(account, model, inbound).Endpoint
+	}
+	if account != nil && account.IsVertex() {
+		return ResolveVertexUpstreamRoute(account, model, inbound, true).Endpoint
+	}
+	if account != nil && account.IsBedrock() {
+		return ResolveBedrockUpstreamRoute(account, model, true).Endpoint
 	}
 	if account != nil && account.IsKiro() {
 		return "/generateAssistantResponse"

@@ -111,6 +111,8 @@ type accountListSnapshotItem struct {
 	ClaudeAuthKind      string
 	KiroAuthKind        string
 	OpenCodeMode        string
+	VertexAuthKind      string
+	BedrockAuthKind     string
 	ClaudeUsageProbeAt  string
 	ClaudeUsageProbeErr string
 	SearchText          string
@@ -146,6 +148,10 @@ type accountListSummary struct {
 	KiroAuthKinds map[string]int `json:"kiro_auth_kinds,omitempty"`
 	// OpenCodeModes 按 go / zen 计数，供 OpenCode 页模式筛选。
 	OpenCodeModes map[string]int `json:"opencode_modes,omitempty"`
+	// VertexAuthKinds 按 service_account / api_key 计数，供 Vertex 页接入形态筛选。
+	VertexAuthKinds map[string]int `json:"vertex_auth_kinds,omitempty"`
+	// BedrockAuthKinds 按 access_key / api_key 计数，供 Bedrock 页接入形态筛选。
+	BedrockAuthKinds map[string]int `json:"bedrock_auth_kinds,omitempty"`
 	// HealthBanned 按健康档计数，与 health_tier=banned 筛选同口径（Banned 按 unauthorized 状态计数）。
 	HealthBanned int `json:"health_banned"`
 }
@@ -731,6 +737,8 @@ func (h *Handler) buildAccountListSnapshotItem(row *database.AccountRow, request
 	isClaude := strings.EqualFold(upstreamType, auth.UpstreamClaude)
 	isKiro := strings.EqualFold(upstreamType, auth.UpstreamKiro)
 	isOpenCode := strings.EqualFold(upstreamType, auth.UpstreamOpenCode)
+	isVertex := strings.EqualFold(upstreamType, auth.UpstreamVertex)
+	isBedrock := strings.EqualFold(upstreamType, auth.UpstreamBedrock)
 	email := row.GetCredential("email")
 	if isOpenAIResponses && email == "" {
 		email = row.GetCredential("base_url")
@@ -769,6 +777,8 @@ func (h *Handler) buildAccountListSnapshotItem(row *database.AccountRow, request
 		ClaudeAuthKind:      claudeAuthKindForRow(row, isClaude),
 		KiroAuthKind:        kiroAuthKindForRow(row, isKiro),
 		OpenCodeMode:        openCodeModeForRow(row, isOpenCode),
+		VertexAuthKind:      vertexAuthKindFromRow(row, isVertex),
+		BedrockAuthKind:     bedrockAuthKindFromRow(row, isBedrock),
 		ClaudeUsageProbeAt:  row.GetCredential(auth.ClaudeUsageProbeAtCredentialKey),
 		ClaudeUsageProbeErr: row.GetCredential(auth.ClaudeUsageProbeErrorCredentialKey),
 	}
@@ -1352,6 +1362,16 @@ func accountListItemMatches(item *accountListSnapshotItem, query accountPageQuer
 			if item.OpenCodeMode != query.AuthKind {
 				return false
 			}
+		} else if channel == database.UpstreamChannelVertex {
+			// Vertex 渠道复用 auth_kind 筛选接入形态:service_account / api_key。
+			if item.VertexAuthKind != query.AuthKind {
+				return false
+			}
+		} else if channel == database.UpstreamChannelBedrock {
+			// Bedrock 渠道复用 auth_kind 筛选接入形态:access_key / api_key。
+			if item.BedrockAuthKind != query.AuthKind {
+				return false
+			}
 		} else if item.OpenAIResponses != (query.AuthKind == auth.GrokAuthKindAPIKey) {
 			// Codex 渠道复用 auth_kind：api_key=Responses API 中转账号，oauth=官方账号（issue #522）
 			return false
@@ -1459,7 +1479,7 @@ func accountListOverloadPaused(item *accountListSnapshotItem) bool {
 }
 
 func accountListUnsampled(item *accountListSnapshotItem) bool {
-	if item == nil || item.OpenAIResponses || item.GrokAuthKind != "" || item.Antigravity || item.KiroAuthKind != "" || item.OpenCodeMode != "" {
+	if item == nil || item.OpenAIResponses || item.GrokAuthKind != "" || item.Antigravity || item.KiroAuthKind != "" || item.OpenCodeMode != "" || item.VertexAuthKind != "" || item.BedrockAuthKind != "" {
 		return false
 	}
 	if item.Status == "unauthorized" || item.Status == "error" {
@@ -1709,6 +1729,28 @@ func summarizeAccountList(items []*accountListSnapshotItem, channel string) (acc
 				summary.OpenCodeModes = map[string]int{}
 			}
 			summary.OpenCodeModes[item.OpenCodeMode]++
+		}
+		if item.VertexAuthKind != "" {
+			if summary.VertexAuthKinds == nil {
+				summary.VertexAuthKinds = map[string]int{}
+			}
+			summary.VertexAuthKinds[item.VertexAuthKind]++
+			if item.VertexAuthKind == auth.VertexAuthKindAPIKey {
+				summary.APIKey++
+			} else {
+				summary.OAuth++
+			}
+		}
+		if item.BedrockAuthKind != "" {
+			if summary.BedrockAuthKinds == nil {
+				summary.BedrockAuthKinds = map[string]int{}
+			}
+			summary.BedrockAuthKinds[item.BedrockAuthKind]++
+			if item.BedrockAuthKind == auth.BedrockAuthKindAPIKey {
+				summary.APIKey++
+			} else {
+				summary.OAuth++
+			}
 		}
 		if channel == database.UpstreamChannelCodex {
 			if item.OpenAIResponses {

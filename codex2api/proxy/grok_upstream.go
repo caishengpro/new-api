@@ -635,6 +635,12 @@ func ExecuteRelayStyleRequest(ctx context.Context, account *auth.Account, reques
 	if account.IsKiro() {
 		return ExecuteKiroResponsesRequest(ctx, account, requestBody, proxyOverride, headers)
 	}
+	if account.IsVertex() {
+		return ExecuteVertexProtocolRequest(ctx, account, GrokProtocolResponses, nil, requestBody, proxyOverride, headers)
+	}
+	if account.IsBedrock() {
+		return ExecuteBedrockProtocolRequest(ctx, account, GrokProtocolResponses, nil, requestBody, proxyOverride, headers)
+	}
 	return ExecuteOpenAIResponsesRequest(ctx, account, requestBody, proxyOverride, headers)
 }
 
@@ -646,6 +652,12 @@ func relayUpstreamEndpointForAccount(account *auth.Account) string {
 	}
 	if account.IsOpenCode() {
 		return ResolveOpenCodeUpstreamRoute(account, "", GrokProtocolResponses).Endpoint
+	}
+	if account.IsVertex() {
+		return ResolveVertexUpstreamRoute(account, "", GrokProtocolResponses, true).Endpoint
+	}
+	if account.IsBedrock() {
+		return ResolveBedrockUpstreamRoute(account, "", true).Endpoint
 	}
 	baseURL, _ := account.OpenAIResponsesCredentials()
 	return auth.OpenAIResponsesEndpoint(baseURL, "/v1/responses")

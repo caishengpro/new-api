@@ -250,7 +250,7 @@ const DEFAULT_CODEX_UA_CONFIG: Required<CodexUserAgentConfig> = {
   pool_mix: {},
 }
 
-type SettingsTabKey = 'codex' | 'claude' | 'antigravity' | 'grok' | 'kiro' | 'opencode' | 'appearance' | 'general'
+type SettingsTabKey = 'codex' | 'claude' | 'antigravity' | 'grok' | 'kiro' | 'opencode' | 'vertex' | 'bedrock' | 'appearance' | 'general'
 // 设置项适用渠道（按后端消费点核对）：
 //   CODEX_ONLY   仅 Codex（Responses/WS、生图存储、Tier 计费、模型清单）
 //   CODEX_CLAUDE 依赖 5h/7d 用量窗口的逻辑，Codex 与 Claude 都会写该窗口
@@ -260,7 +260,7 @@ const CHANNELS_CODEX_ONLY: readonly UpstreamChannel[] = ['codex']
 const CHANNELS_CODEX_CLAUDE: readonly UpstreamChannel[] = ['codex', 'claude']
 const CHANNELS_STREAMING: readonly UpstreamChannel[] = ['codex', 'grok', 'antigravity']
 const CHANNELS_RELAY: readonly UpstreamChannel[] = ['codex', 'antigravity']
-const SETTINGS_TAB_KEYS: readonly SettingsTabKey[] = ['codex', 'claude', 'antigravity', 'grok', 'kiro', 'opencode', 'appearance', 'general']
+const SETTINGS_TAB_KEYS: readonly SettingsTabKey[] = ['codex', 'claude', 'antigravity', 'grok', 'kiro', 'opencode', 'vertex', 'bedrock', 'appearance', 'general']
 const DEFAULT_SETTINGS_TAB: SettingsTabKey = 'codex'
 const HIDDEN_IMAGE_DRIVER_MODELS = new Set(['gpt-5.3-codex-spark', 'codex-auto-review', 'gpt-reserve'])
 const isSettingsTabKey = (value: string | null): value is SettingsTabKey =>
@@ -284,6 +284,8 @@ const LEGACY_SECTION_TABS: Record<string, SettingsTabKey> = {
   'settings-antigravity': 'antigravity',
   'settings-kiro': 'kiro',
   'settings-opencode': 'opencode',
+  'settings-vertex': 'vertex',
+  'settings-bedrock': 'bedrock',
   'settings-appearance': 'appearance',
 }
 // 每个 Tab 内的分区目录：多于一个分区的 Tab 渲染侧边目录并按滚动位置高亮。
@@ -301,6 +303,8 @@ const SETTINGS_TAB_SECTION_INDEX: Record<SettingsTabKey, ReadonlyArray<{ id: str
   grok: [{ id: 'settings-grok', labelKey: 'settings.nav.grok', icon: <ChannelLogo channel="grok" size={16} /> }],
   kiro: [{ id: 'settings-kiro', labelKey: 'settings.nav.kiro', icon: <ChannelLogo channel="kiro" size={16} /> }],
   opencode: [{ id: 'settings-opencode', labelKey: 'settings.nav.opencode', icon: <ChannelLogo channel="opencode" size={16} /> }],
+  vertex: [{ id: 'settings-vertex', labelKey: 'settings.nav.vertex', icon: <ChannelLogo channel="vertex" size={16} /> }],
+  bedrock: [{ id: 'settings-bedrock', labelKey: 'settings.nav.bedrock', icon: <ChannelLogo channel="bedrock" size={16} /> }],
   appearance: [{ id: 'settings-appearance', labelKey: 'settings.nav.appearance', icon: <Palette /> }],
   general: [
     { id: 'settings-overview', labelKey: 'settings.nav.overview', icon: <Activity /> },
@@ -898,8 +902,10 @@ const SETTINGS_CARD_GRID_2 = 'grid gap-4 lg:grid-cols-2 lg:items-stretch'
 const CLAUDE_TEST_MODEL_CHOICES = ['claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-opus-4-5', 'claude-sonnet-4-5']
 const KIRO_TEST_MODEL_CHOICES = ['claude-haiku-4.5', 'claude-sonnet-4.6', 'claude-sonnet-4.5', 'claude-opus-4.6']
 const OPENCODE_TEST_MODEL_CHOICES = ['glm-5.3', 'glm-5.3-flash', 'gpt-5.6-luna', 'grok-4.7', 'minimax-m2.7', 'qwen3.8-max']
+const VERTEX_TEST_MODEL_CHOICES = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash']
+const BEDROCK_TEST_MODEL_CHOICES = ['anthropic.claude-sonnet-4-5-20250929-v1:0', 'amazon.nova-pro-v1:0', 'meta.llama3-3-70b-instruct-v1:0']
 
-function ChannelConnectivityTestCard({ channel }: { channel: 'antigravity' | 'claude' | 'kiro' | 'opencode' }) {
+function ChannelConnectivityTestCard({ channel }: { channel: 'antigravity' | 'claude' | 'kiro' | 'opencode' | 'vertex' | 'bedrock' }) {
   const { t } = useTranslation()
   const { showToast } = useToast()
   const [settings, setSettings] = useState<ChannelTestSettings | null>(null)
@@ -948,7 +954,7 @@ function ChannelConnectivityTestCard({ channel }: { channel: 'antigravity' | 'cl
   const modelChoices = useMemo(() => {
     const base = catalogChoices.length > 0
       ? catalogChoices
-      : channel === 'antigravity' ? [...ANTIGRAVITY_DEFAULT_MODELS] : channel === 'kiro' ? KIRO_TEST_MODEL_CHOICES : channel === 'opencode' ? OPENCODE_TEST_MODEL_CHOICES : CLAUDE_TEST_MODEL_CHOICES
+      : channel === 'antigravity' ? [...ANTIGRAVITY_DEFAULT_MODELS] : channel === 'kiro' ? KIRO_TEST_MODEL_CHOICES : channel === 'opencode' ? OPENCODE_TEST_MODEL_CHOICES : channel === 'vertex' ? VERTEX_TEST_MODEL_CHOICES : channel === 'bedrock' ? BEDROCK_TEST_MODEL_CHOICES : CLAUDE_TEST_MODEL_CHOICES
     const current = settings?.test_model?.trim() ?? ''
     const list = current && !base.includes(current) ? [current, ...base] : base
     return [
@@ -962,7 +968,7 @@ function ChannelConnectivityTestCard({ channel }: { channel: 'antigravity' | 'cl
   return (
     <SettingsCard
       title={t('settings.connectivityTest')}
-      description={t(channel === 'antigravity' ? 'settings.channelTest.antigravityDesc' : channel === 'kiro' ? 'settings.channelTest.kiroDesc' : channel === 'opencode' ? 'settings.channelTest.opencodeDesc' : 'settings.channelTest.claudeDesc')}
+      description={t(channel === 'antigravity' ? 'settings.channelTest.antigravityDesc' : channel === 'kiro' ? 'settings.channelTest.kiroDesc' : channel === 'opencode' ? 'settings.channelTest.opencodeDesc' : channel === 'vertex' ? 'settings.channelTest.vertexDesc' : channel === 'bedrock' ? 'settings.channelTest.bedrockDesc' : 'settings.channelTest.claudeDesc')}
       icon={<Wifi className="size-4" />}
     >
       <div className="space-y-4">
@@ -2536,6 +2542,8 @@ const VISIBLE_CHANNEL_LABELS: Record<UpstreamChannel, string> = {
   grok: 'Grok',
   kiro: 'Kiro',
   opencode: 'OpenCode',
+  vertex: 'Vertex AI',
+  bedrock: 'AWS Bedrock',
 }
 
 // 供应商显示选择器：一组可多选的 Studio 渠道卡片芯片，点一下即保存；兜底渠道锁定在选中态。
@@ -4179,6 +4187,8 @@ export default function Settings() {
         { id: 'grok', label: t('settings.nav.grok'), icon: <ChannelLogo channel="grok" size={16} /> },
         { id: 'kiro', label: t('settings.nav.kiro'), icon: <ChannelLogo channel="kiro" size={16} /> },
         { id: 'opencode', label: t('settings.nav.opencode', { defaultValue: 'OpenCode' }), icon: <ChannelLogo channel="opencode" size={16} /> },
+        { id: 'vertex', label: t('settings.nav.vertex', { defaultValue: 'Vertex AI' }), icon: <ChannelLogo channel="vertex" size={16} /> },
+        { id: 'bedrock', label: t('settings.nav.bedrock', { defaultValue: 'AWS Bedrock' }), icon: <ChannelLogo channel="bedrock" size={16} /> },
         { id: 'appearance', label: t('settings.nav.appearance'), icon: <Palette className="size-4" /> },
         { id: 'general', label: t('settings.nav.general'), icon: <SlidersHorizontal className="size-4" /> },
       ] as const satisfies ReadonlyArray<{ id: SettingsTabKey; label: string; icon: ReactNode }>,
@@ -4284,6 +4294,8 @@ export default function Settings() {
     { tab: 'grok', tabLabel: t('settings.nav.grok'), sectionId: 'settings-grok', title: t('settings.nav.grok'), keywords: 'grok xai sso 代理 视频 生图' },
     { tab: 'kiro', tabLabel: t('settings.nav.kiro'), sectionId: 'settings-kiro', title: t('settings.nav.kiro'), keywords: 'kiro aws 连通性' },
     { tab: 'opencode', tabLabel: t('settings.nav.opencode', { defaultValue: 'OpenCode' }), sectionId: 'settings-opencode', title: t('settings.nav.opencode', { defaultValue: 'OpenCode' }), keywords: 'opencode go zen 连通性' },
+    { tab: 'vertex', tabLabel: t('settings.nav.vertex', { defaultValue: 'Vertex AI' }), sectionId: 'settings-vertex', title: t('settings.nav.vertex', { defaultValue: 'Vertex AI' }), keywords: 'vertex gcp google service account 服务账号 连通性' },
+    { tab: 'bedrock', tabLabel: t('settings.nav.bedrock', { defaultValue: 'AWS Bedrock' }), sectionId: 'settings-bedrock', title: t('settings.nav.bedrock', { defaultValue: 'AWS Bedrock' }), keywords: 'bedrock aws amazon iam access key sigv4 连通性' },
     { tab: 'appearance', tabLabel: t('settings.nav.appearance'), sectionId: 'settings-appearance', title: t('settings.nav.appearance'), keywords: 'appearance 外观 主题 logo 标题 背景 玻璃 模糊 时区' },
     { tab: 'general', tabLabel: t('settings.nav.general'), sectionId: 'settings-overview', title: t('settings.systemStatus'), keywords: 'status overview 系统状态 供应商 显示 visible channels' },
     { tab: 'general', tabLabel: t('settings.nav.general'), sectionId: 'settings-traffic', title: t('settings.trafficProtection'), keywords: 'traffic 流量 并发 rpm 重试 retry 429 冷却 cooldown 调度 scheduler 引擎' },
@@ -4315,6 +4327,8 @@ export default function Settings() {
       case 'grok': return t('settings.nav.grokDesc', { defaultValue: t('settings.description') })
       case 'kiro': return t('settings.nav.kiroDesc')
       case 'opencode': return t('settings.nav.opencodeDesc', { defaultValue: t('settings.description') })
+      case 'vertex': return t('settings.nav.vertexDesc', { defaultValue: t('settings.description') })
+      case 'bedrock': return t('settings.nav.bedrockDesc', { defaultValue: t('settings.description') })
       case 'appearance': return t('settings.nav.appearanceDesc', { defaultValue: t('settings.description') })
       case 'general': return t('settings.nav.generalDesc')
     }
@@ -6091,6 +6105,18 @@ export default function Settings() {
           {activeTab === 'opencode' ? (
             <SettingsSection id="settings-opencode" title={t('settings.nav.opencode', { defaultValue: 'OpenCode' })} description={t('settings.nav.opencodeDesc')} icon={<ChannelLogo channel="opencode" size={16} />}>
               <ChannelConnectivityTestCard channel="opencode" />
+            </SettingsSection>
+          ) : null}
+
+          {activeTab === 'vertex' ? (
+            <SettingsSection id="settings-vertex" title={t('settings.nav.vertex', { defaultValue: 'Vertex AI' })} description={t('settings.nav.vertexDesc', { defaultValue: t('settings.description') })} icon={<ChannelLogo channel="vertex" size={16} />}>
+              <ChannelConnectivityTestCard channel="vertex" />
+            </SettingsSection>
+          ) : null}
+
+          {activeTab === 'bedrock' ? (
+            <SettingsSection id="settings-bedrock" title={t('settings.nav.bedrock', { defaultValue: 'AWS Bedrock' })} description={t('settings.nav.bedrockDesc', { defaultValue: t('settings.description') })} icon={<ChannelLogo channel="bedrock" size={16} />}>
+              <ChannelConnectivityTestCard channel="bedrock" />
             </SettingsSection>
           ) : null}
 

@@ -1157,6 +1157,115 @@ export const api = {
       failed: number
       results: Array<{ id: number; name: string; success: boolean; models?: number; error?: string; warnings?: string[] }>
     }>('/accounts/opencode/sync', { method: 'POST', timeoutMs: 180_000 }),
+  fetchVertexModels: (data: { account_id?: number }) =>
+    request<{ models: string[] }>('/accounts/vertex/models', { method: 'POST', body: JSON.stringify(data) }),
+  addVertexAccount: (data: {
+    name?: string
+    email?: string
+    service_account_json?: string | Record<string, unknown>
+    api_key?: string
+    project_id?: string
+    client_email?: string
+    private_key?: string
+    private_key_id?: string
+    client_id?: string
+    region?: string
+    base_url?: string
+    proxy_url?: string
+    models?: string[]
+    model_mapping?: string
+    custom_headers?: Record<string, string>
+  }) =>
+    request<{ id: number; name: string; auth_kind: string; project_id?: string; client_email?: string; region: string }>(
+      '/accounts/vertex',
+      { method: 'POST', body: JSON.stringify(data), timeoutMs: 60_000 },
+    ),
+  updateVertexAccount: (
+    id: number,
+    data: {
+      name?: string
+      email?: string
+      service_account_json?: string | Record<string, unknown>
+      api_key?: string
+      region?: string
+      base_url?: string
+      proxy_url?: string
+      models?: string[]
+      model_mapping?: string
+      custom_headers?: Record<string, string>
+    },
+  ) =>
+    request<{ id: number; updated: boolean }>(`/accounts/${id}/vertex`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      timeoutMs: 30_000,
+    }),
+  importVertexAccounts: (data: { content: string | unknown; region?: string; proxy_url?: string }) =>
+    request<{ total: number; imported: number; duplicates: number; failed: number; results: Array<{ index: number; id?: number; name?: string; status: string; error?: string }> }>(
+      '/accounts/vertex/import',
+      { method: 'POST', body: JSON.stringify(data), timeoutMs: 180_000 },
+    ),
+  exportVertexAccounts: (ids?: number[]) => {
+    const params = new URLSearchParams()
+    if (ids && ids.length > 0) params.set('ids', ids.join(','))
+    const qs = params.toString()
+    return requestNamedBlob(`/accounts/vertex/export${qs ? `?${qs}` : ''}`)
+  },
+  fetchBedrockModels: (data: { account_id?: number }) =>
+    request<{ models: string[] }>('/accounts/bedrock/models', { method: 'POST', body: JSON.stringify(data) }),
+  addBedrockAccount: (data: {
+    name?: string
+    email?: string
+    api_key?: string
+    auth_kind?: 'access_key' | 'api_key'
+    region?: string
+    access_key_id?: string
+    secret_access_key?: string
+    session_token?: string
+    base_url?: string
+    proxy_url?: string
+    models?: string[]
+    model_mapping?: string
+    custom_headers?: Record<string, string>
+  }) =>
+    request<{ id: number; name: string; auth_kind: string; region: string; access_key_id?: string }>('/accounts/bedrock', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      timeoutMs: 60_000,
+    }),
+  updateBedrockAccount: (
+    id: number,
+    data: {
+      name?: string
+      email?: string
+      api_key?: string
+      region?: string
+      access_key_id?: string
+      secret_access_key?: string
+      session_token?: string
+      base_url?: string
+      proxy_url?: string
+      models?: string[]
+      model_mapping?: string
+      custom_headers?: Record<string, string>
+    },
+  ) =>
+    request<{ id: number; updated: boolean }>(`/accounts/${id}/bedrock`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      timeoutMs: 30_000,
+    }),
+  importBedrockAccounts: (data: { content: string | unknown; region?: string; proxy_url?: string }) =>
+    request<{ total: number; imported: number; duplicates: number; failed: number; results: Array<{ index: number; id?: number; name?: string; status: string; error?: string }> }>(
+      '/accounts/bedrock/import',
+      { method: 'POST', body: JSON.stringify(data), timeoutMs: 180_000 },
+    ),
+  exportBedrockAccounts: (ids?: number[]) => {
+    const params = new URLSearchParams()
+    if (ids && ids.length > 0) params.set('ids', ids.join(','))
+    const qs = params.toString()
+    return requestNamedBlob(`/accounts/bedrock/export${qs ? `?${qs}` : ''}`)
+  },
   getKiroSettings: () => request<KiroSettings>('/settings/kiro'),
   updateKiroSettings: (patch: Partial<KiroSettings>) =>
     request<KiroSettings>('/settings/kiro', {
@@ -1371,7 +1480,7 @@ export const api = {
       body: JSON.stringify({ account_ids: ids }),
     }),
   getChannelTestSettings: () => request<ChannelTestSettingsResponse>('/settings/channel-tests'),
-  updateChannelTestSettings: (patch: Partial<Record<'antigravity' | 'claude' | 'kiro' | 'opencode', Partial<ChannelTestSettings>>>) =>
+  updateChannelTestSettings: (patch: Partial<Record<'antigravity' | 'claude' | 'kiro' | 'opencode' | 'vertex' | 'bedrock', Partial<ChannelTestSettings>>>) =>
     request<ChannelTestSettingsResponse>('/settings/channel-tests', {
       method: 'PUT',
       body: JSON.stringify(patch),

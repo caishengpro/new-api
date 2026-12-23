@@ -32,6 +32,8 @@ type ChannelTestConfig struct {
 	Claude      ChannelTestSettings `json:"claude"`
 	Kiro        ChannelTestSettings `json:"kiro"`
 	OpenCode    ChannelTestSettings `json:"opencode"`
+	Vertex      ChannelTestSettings `json:"vertex"`
+	Bedrock     ChannelTestSettings `json:"bedrock"`
 }
 
 // Normalized 去掉首尾空白，保证落库与回显的一致性。
@@ -41,6 +43,8 @@ func (c ChannelTestConfig) Normalized() ChannelTestConfig {
 		Claude:      c.Claude.normalized(),
 		Kiro:        c.Kiro.normalized(),
 		OpenCode:    c.OpenCode.normalized(),
+		Vertex:      c.Vertex.normalized(),
+		Bedrock:     c.Bedrock.normalized(),
 	}
 }
 

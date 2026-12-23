@@ -323,6 +323,10 @@ func (h *Handler) testConnection(c *gin.Context, quality *qualityTestRequest) {
 					proxy.ApplyKiroCooldown(h.store, account, resp.StatusCode, errBody)
 				} else if account.IsOpenCode() {
 					proxy.ApplyOpenCodeCooldown(h.store, account, resp.StatusCode, errBody, resp)
+				} else if account.IsVertex() {
+					proxy.ApplyVertexCooldown(h.store, account, resp.StatusCode, errBody, resp)
+				} else if account.IsBedrock() {
+					proxy.ApplyBedrockCooldown(h.store, account, resp.StatusCode, errBody, resp)
 				}
 			case http.StatusTooManyRequests:
 				// Grok 虽是 relay 风格，但有自己的免费额度语义（free-usage-exhausted → 24h），
@@ -334,6 +338,10 @@ func (h *Handler) testConnection(c *gin.Context, quality *qualityTestRequest) {
 					proxy.ApplyKiroCooldown(h.store, account, resp.StatusCode, errBody)
 				} else if account.IsOpenCode() {
 					proxy.ApplyOpenCodeCooldown(h.store, account, resp.StatusCode, errBody, resp)
+				} else if account.IsVertex() {
+					proxy.ApplyVertexCooldown(h.store, account, resp.StatusCode, errBody, resp)
+				} else if account.IsBedrock() {
+					proxy.ApplyBedrockCooldown(h.store, account, resp.StatusCode, errBody, resp)
 				} else if isOpenAIResponsesAccount && !account.IsGrokAPI() {
 					h.store.MarkCooldown(account, time.Minute, "rate_limited")
 				} else {
@@ -1092,6 +1100,12 @@ func (h *Handler) connectionTestModelForAccount(ctx context.Context, account *au
 	if account != nil && account.IsOpenCode() {
 		return openCodeConnectionTestModel(account, requested, h.channelTestSettingsForAccount(ctx, account).TestModel)
 	}
+	if account != nil && account.IsVertex() {
+		return vertexConnectionTestModel(account, requested, h.channelTestSettingsForAccount(ctx, account).TestModel)
+	}
+	if account != nil && account.IsBedrock() {
+		return bedrockConnectionTestModel(account, requested, h.channelTestSettingsForAccount(ctx, account).TestModel)
+	}
 	if account == nil || !account.IsRelayStyle() {
 		if requested == "" {
 			return h.connectionTestModel(ctx), nil
@@ -1829,6 +1843,10 @@ func (h *Handler) runSingleBatchTest(ctx context.Context, acc *auth.Account) (st
 			proxy.ApplyKiroCooldown(h.store, acc, resp.StatusCode, body)
 		} else if acc.IsOpenCode() {
 			proxy.ApplyOpenCodeCooldown(h.store, acc, resp.StatusCode, body, resp)
+		} else if acc.IsVertex() {
+			proxy.ApplyVertexCooldown(h.store, acc, resp.StatusCode, body, resp)
+		} else if acc.IsBedrock() {
+			proxy.ApplyBedrockCooldown(h.store, acc, resp.StatusCode, body, resp)
 		} else if acc.IsRelayStyle() && !acc.IsGrokAPI() {
 			h.store.MarkCooldown(acc, time.Minute, "rate_limited")
 		} else {
@@ -2226,4 +2244,74 @@ func shouldMarkBatchTestAccountError(statusCode int, body []byte) bool {
 		}
 	}
 	return false
+}
+
+// bedrockConnectionTestModel 选定 Bedrock 测连模型:显式指定优先,其次渠道/全局
+// 默认测试模型,最后落到账号目录的第一个可用模型。
+func bedrockConnectionTestModel(account *auth.Account, requested string, defaultModels ...string) (string, error) {
+	models := auth.BedrockAccountModelIDs(account)
+	if len(models) == 0 {
+		return "", fmt.Errorf("该 Bedrock 账号没有可用于测试的模型")
+	}
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		for _, model := range models {
+			if strings.EqualFold(strings.TrimSpace(model), requested) {
+				return strings.TrimSpace(model), nil
+			}
+		}
+		return "", fmt.Errorf("该 Bedrock 账号不支持测试模型: %s", requested)
+	}
+	for _, defaultModel := range defaultModels {
+		defaultModel = strings.TrimSpace(defaultModel)
+		if defaultModel == "" {
+			continue
+		}
+		for _, model := range models {
+			if strings.EqualFold(strings.TrimSpace(model), defaultModel) && !account.IsModelRateLimited(model) {
+				return strings.TrimSpace(model), nil
+			}
+		}
+	}
+	for _, model := range models {
+		if !account.IsModelRateLimited(model) {
+			return strings.TrimSpace(model), nil
+		}
+	}
+	return "", fmt.Errorf("该 Bedrock 账号的模型均在冷却中")
+}
+
+// vertexConnectionTestModel 选定 Vertex 测连模型:显式指定优先,其次渠道/全局
+// 默认测试模型,最后落到账号目录的第一个文本模型。
+func vertexConnectionTestModel(account *auth.Account, requested string, defaultModels ...string) (string, error) {
+	models := auth.VertexAccountModelIDs(account)
+	if len(models) == 0 {
+		return "", fmt.Errorf("该 Vertex 账号没有可用于测试的文本模型")
+	}
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		for _, model := range models {
+			if strings.EqualFold(strings.TrimSpace(model), requested) {
+				return strings.TrimSpace(model), nil
+			}
+		}
+		return "", fmt.Errorf("该 Vertex 账号不支持测试模型: %s", requested)
+	}
+	for _, defaultModel := range defaultModels {
+		defaultModel = strings.TrimSpace(defaultModel)
+		if defaultModel == "" {
+			continue
+		}
+		for _, model := range models {
+			if strings.EqualFold(strings.TrimSpace(model), defaultModel) && !account.IsModelRateLimited(model) {
+				return strings.TrimSpace(model), nil
+			}
+		}
+	}
+	for _, model := range models {
+		if !account.IsModelRateLimited(model) {
+			return strings.TrimSpace(model), nil
+		}
+	}
+	return strings.TrimSpace(models[0]), nil
 }

@@ -434,8 +434,16 @@ func (h *Handler) hasDirectMessagesModelAccountMatching(c *gin.Context, model st
 			if !account.IsOpenCode() {
 				continue
 			}
+		case database.UpstreamChannelVertex:
+			if !account.IsVertex() {
+				continue
+			}
+		case database.UpstreamChannelBedrock:
+			if !account.IsBedrock() {
+				continue
+			}
 		case database.UpstreamChannelCodex:
-			if account.IsGrokAPI() || account.IsAntigravityAPI() || account.IsKiro() || account.IsOpenCode() {
+			if account.IsGrokAPI() || account.IsAntigravityAPI() || account.IsKiro() || account.IsOpenCode() || account.IsVertex() || account.IsBedrock() {
 				continue
 			}
 		}

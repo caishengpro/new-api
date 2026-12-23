@@ -304,6 +304,7 @@ func (h *Handler) ImportClaudeToken(c *gin.Context) {
 		item.ID = created.ID
 		item.Email = created.Email
 		item.Warnings = append(item.Warnings, created.Warnings...)
+		h.teamTagCreatedAccounts(c, []int64{created.ID})
 		security.SecurityAuditLog("CLAUDE_ACCOUNT_IMPORTED", fmt.Sprintf("account_id=%d ip=%s", created.ID, c.ClientIP()))
 		if len(missingGroups) > 0 {
 			item.Warnings = append(item.Warnings, "部分分组未找到: "+strings.Join(missingGroups, ", "))
@@ -498,6 +499,8 @@ func (h *Handler) insertClaudeAccount(c *gin.Context, ctx context.Context, name,
 		writeError(c, status, err.Error())
 		return
 	}
+	// 子管理上号必须打上归属，否则它自己都看不到、也管不了刚导入的账号。
+	h.teamTagCreatedAccounts(c, []int64{created.ID})
 	security.SecurityAuditLog("CLAUDE_ACCOUNT_ADDED", fmt.Sprintf("account_id=%d ip=%s", created.ID, c.ClientIP()))
 	response := gin.H{
 		"message": i18n.ForRequest(c.Request, "成功添加 Claude 账号"),

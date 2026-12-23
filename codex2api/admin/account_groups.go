@@ -484,6 +484,9 @@ func accountRowGroupChannel(row *database.AccountRow) string {
 	if row != nil && strings.EqualFold(strings.TrimSpace(row.GetCredential("upstream_type")), auth.UpstreamOpenCode) {
 		return database.AccountGroupChannelOpenCode
 	}
+	if row != nil && strings.EqualFold(strings.TrimSpace(row.GetCredential("upstream_type")), auth.UpstreamVertex) {
+		return database.AccountGroupChannelVertex
+	}
 	if isGrokAccountRow(row) {
 		return database.AccountGroupChannelGrok
 	}

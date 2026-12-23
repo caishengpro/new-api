@@ -169,6 +169,36 @@ func TestTeamIsolationEndToEnd(t *testing.T) {
 	rec = clientA.do(http.MethodDelete, "/api/admin/accounts/"+itoa(accountB), nil, nil)
 	equal(t, http.StatusNotFound, rec.Code)
 
+	// 导出端点返回明文 refresh_token，绝不能被子管理命中；集合型读接口也不能
+	// 通过 ids 参数读到他人账号（否则可用号池凭据横向提权）。
+	for _, path := range []string{
+		"/api/admin/accounts/export",
+		"/api/admin/accounts/grok/export",
+		"/api/admin/accounts/claude/export",
+		"/api/admin/accounts/antigravity/export",
+		"/api/admin/accounts/recycle-bin/export",
+		"/api/admin/accounts/export?ids=" + itoa(accountB),
+	} {
+		rec = clientA.do(http.MethodGet, path, nil, nil)
+		equal(t, http.StatusForbidden, rec.Code, path+" "+rec.Body.String())
+	}
+	for _, tc := range []struct{ path, field string }{
+		{"/api/admin/accounts/live", "accounts"},
+		{"/api/admin/accounts/page-stats", "stats"},
+	} {
+		path := tc.path + "?ids=" + itoa(accountA) + "," + itoa(accountB)
+		rec = clientA.do(http.MethodGet, path, nil, nil)
+		equal(t, http.StatusOK, rec.Code, path+" "+rec.Body.String())
+		var payload map[string]json.RawMessage
+		must(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+		var scoped map[string]json.RawMessage
+		must(t, json.Unmarshal(payload[tc.field], &scoped))
+		_, hasA := scoped[itoa(accountA)]
+		_, hasB := scoped[itoa(accountB)]
+		assertTrue(t, hasA, path+" missing own account: "+rec.Body.String())
+		assertTrue(t, !hasB, path+" leaked account B: "+rec.Body.String())
+	}
+
 	rec = clientA.do(http.MethodPost, "/api/admin/keys", map[string]any{
 		"name": "a-key",
 	}, nil)

@@ -22,6 +22,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"log"
 	"os"
 	"strings"
 	"sync"
@@ -39,20 +40,36 @@ var sensitiveCredentialKeys = map[string]struct{}{
 	"id_token":          {},
 	"agent_private_key": {},
 	"client_secret":     {},
+	// Vertex Service Account 私钥与整份 SA JSON 都是可用凭据,必须加密落库。
+	"private_key":                 {},
+	"vertex_service_account_json": {},
+	// Bedrock 的 Secret Access Key 与临时凭据 Session Token 可直接签名,必须加密落库。
+	"bedrock_secret_access_key": {},
+	"bedrock_session_token":     {},
 }
 
 var (
-	credKeyOnce sync.Once
-	credKey     []byte // 32 字节;nil 表示未启用
+	credKeyOnce      sync.Once
+	credKey          []byte // 32 字节;nil 表示未启用
+	credKeyWarned    bool
+	credDecryptError sync.Once
 )
 
 // credCipherKey 惰性读取并派生密钥(SHA-256(env 值)→ 32 字节)。未设置返回 nil。
 func credCipherKey() []byte {
 	credKeyOnce.Do(func() {
-		if v := strings.TrimSpace(os.Getenv("CODEX_CRED_ENCRYPTION_KEY")); v != "" {
-			sum := sha256.Sum256([]byte(v))
-			credKey = sum[:]
+		v := strings.TrimSpace(os.Getenv("CODEX_CRED_ENCRYPTION_KEY"))
+		if v == "" {
+			return
 		}
+		// 单次 SHA-256 不是口令拉伸：低熵口令在库文件泄露后可被离线爆破。
+		// 这里只告警不拒绝启动，避免存量部署直接起不来。
+		if len(v) < 32 && !credKeyWarned {
+			credKeyWarned = true
+			log.Printf("警告: CODEX_CRED_ENCRYPTION_KEY 长度仅 %d 字符，建议使用至少 32 字符的高熵随机值（如 openssl rand -base64 32）", len(v))
+		}
+		sum := sha256.Sum256([]byte(v))
+		credKey = sum[:]
 	})
 	return credKey
 }
@@ -124,7 +141,13 @@ func decryptCredentialValue(field, value string) string {
 	nonce, ct := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
 	pt, err := gcm.Open(nil, nonce, ct, []byte(field))
 	if err != nil {
-		return value
+		// 认证失败意味着密钥不对或密文被篡改。绝不能把密文当明文交给上游：
+		// 那会把 enc:v1:... 当作 Authorization 头发出去，并掩盖完整性告警。
+		// 这里 fail closed 返回空值，只打印一次便于定位（不打印任何密文/明文）。
+		credDecryptError.Do(func() {
+			log.Printf("错误: 凭据字段 %s 解密失败（密钥不匹配或数据被篡改），相关账号将视为未授权", field)
+		})
+		return ""
 	}
 	return string(pt)
 }

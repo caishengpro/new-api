@@ -1214,6 +1214,8 @@ const CHANNEL_LABELS: Record<UpstreamChannel, string> = {
   claude: 'Claude',
   kiro: 'Kiro',
   opencode: 'OpenCode',
+  vertex: 'Vertex AI',
+  bedrock: 'AWS Bedrock',
 }
 
 function isKnownChannel(channel?: string): channel is UpstreamChannel {

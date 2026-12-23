@@ -82,6 +82,8 @@ function AdminApp() {
             <Route path="/accounts/claude" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
             <Route path="/accounts/kiro" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
             <Route path="/accounts/opencode" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
+            <Route path="/accounts/vertex" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
+            <Route path="/accounts/bedrock" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
             <Route path="/accounts/invite" element={<TeamRouteGuard permission="accounts"><Accounts /></TeamRouteGuard>} />
             <Route path="/api-keys" element={<TeamRouteGuard permission="keys"><APIKeys /></TeamRouteGuard>} />
             <Route path="/proxies" element={<TeamRouteGuard permission="proxies"><Proxies /></TeamRouteGuard>} />

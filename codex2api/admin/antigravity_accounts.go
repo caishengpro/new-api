@@ -1365,7 +1365,7 @@ func (h *Handler) BatchImportAntigravityAccounts(c *gin.Context) {
 			proxyBindings[i] = importProxyBinding{url: parsed.Document.ProxyURL, enabled: parsed.Document.ProxyEnabled}
 		}
 		proxyCtx, proxyCancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
-		outcome, registerErr := h.registerImportedProxyBindings(proxyCtx, proxyBindings)
+		outcome, registerErr := h.registerImportedProxyBindings(proxyCtx, proxyBindings, teamMemberID(c))
 		proxyCancel()
 		if registerErr != nil {
 			writeError(c, http.StatusInternalServerError, registerErr.Error())
@@ -1626,6 +1626,7 @@ func (h *Handler) BatchImportAntigravityAccounts(c *gin.Context) {
 	if err := h.bindImportedAccountGroups(ctx, createdIDs, groupIDs); err != nil {
 		groupWarning = "分组绑定失败: " + err.Error()
 	}
+	h.teamTagCreatedAccounts(c, createdIDs)
 	for _, id := range createdIDs {
 		if _, blocked := runtimeBlockedIDs[id]; blocked {
 			h.removeAntigravityRuntimeAccount(id)

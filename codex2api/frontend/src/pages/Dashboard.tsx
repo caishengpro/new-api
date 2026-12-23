@@ -307,7 +307,7 @@ export default function Dashboard() {
   const rangeLabel = t(`dashboard.timeRange${timeRange.toUpperCase()}`)
 
   const channelBreakdown: ChannelBreakdownEntry[] = !channel && stats?.channels
-    ? (['codex', 'grok', 'antigravity', 'claude', 'kiro', 'opencode'] as const)
+    ? (['codex', 'grok', 'antigravity', 'claude', 'kiro', 'opencode', 'vertex', 'bedrock'] as const)
         .filter((key) => isChannelVisible(key))
         .map((key) => {
           const channelLabel = key === 'claude'
@@ -320,7 +320,11 @@ export default function Dashboard() {
                   ? 'Kiro'
                   : key === 'opencode'
                     ? 'OpenCode'
-                    : 'Codex'
+                    : key === 'vertex'
+                      ? 'Vertex AI'
+                      : key === 'bedrock'
+                        ? 'AWS Bedrock'
+                        : 'Codex'
           return {
             key,
             label: channelLabel,

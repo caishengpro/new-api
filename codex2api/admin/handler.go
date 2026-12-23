@@ -83,6 +83,9 @@ type Handler struct {
 	// refreshClaudeTokensForImport is injectable for tests; production uses the
 	// real platform.claude.com refresh grant (see refreshClaudeCredentialsForImport).
 	refreshClaudeTokensForImport func(ctx context.Context, proxyURL, refreshToken string) (*auth.ClaudeTokenData, error)
+	// probeVertexServiceAccount is injectable for tests; production exchanges a
+	// real Google access token to prove the service account still exists.
+	probeVertexServiceAccount    func(ctx context.Context, sa auth.VertexServiceAccount, proxyURL string) error
 	activate5hWindow             func(context.Context, *auth.Account) error
 	executeUsageProbe            usageProbeRequestFunc
 	syncAccountPlanOnReset       func(context.Context, *auth.Account) error
@@ -1070,6 +1073,10 @@ func parseUsageChannel(c *gin.Context) string {
 		return database.UpstreamChannelKiro
 	case database.UpstreamChannelOpenCode:
 		return database.UpstreamChannelOpenCode
+	case database.UpstreamChannelVertex:
+		return database.UpstreamChannelVertex
+	case database.UpstreamChannelBedrock:
+		return database.UpstreamChannelBedrock
 	}
 	return ""
 }
@@ -1237,6 +1244,8 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 	api.POST("/accounts/claude/models/refresh", h.RefreshAllClaudeModels)
 	h.registerKiroRoutes(api)
 	h.registerOpenCodeRoutes(api)
+	h.registerVertexRoutes(api)
+	h.registerBedrockRoutes(api)
 	api.POST("/accounts/antigravity", h.AddAntigravityAccount)
 	api.POST("/accounts/antigravity/models", h.FetchAntigravityModels)
 	api.POST("/accounts/antigravity/batch-models", h.BatchUpdateAntigravityModels)
@@ -1656,10 +1665,32 @@ func (h *Handler) GetStats(c *gin.Context) {
 		writeInternalError(c, err)
 		return
 	}
+	// 子管理只看自己名下的账号与用量，Root 保持全站视图。
+	if memberID := teamMemberID(c); memberID != 0 {
+		scope, scopeErr := h.db.ListTeamAssetIDs(ctx, memberID)
+		if scopeErr != nil {
+			writeInternalError(c, scopeErr)
+			return
+		}
+		allowed := make(map[int64]struct{}, len(scope.AccountIDs))
+		for _, id := range scope.AccountIDs {
+			allowed[id] = struct{}{}
+		}
+		visible := make([]*database.AccountRow, 0, len(accounts))
+		for _, row := range accounts {
+			if row == nil {
+				continue
+			}
+			if _, ok := allowed[row.ID]; ok {
+				visible = append(visible, row)
+			}
+		}
+		accounts = visible
+	}
 
 	accountCounts, channelCounts := summarizeDashboardAccounts(accounts, h.store.Accounts())
 
-	todayByChannel, _ := h.db.CountTodayRequestsByChannel(ctx)
+	todayByChannel, _ := h.db.CountTodayRequestsByChannel(ctx, h.teamUsageKeyIDs(c))
 	todayReqs := int64(0)
 	for _, count := range todayByChannel {
 		todayReqs += count
@@ -1712,6 +1743,8 @@ func summarizeDashboardAccounts(rows []*database.AccountRow, runtimeAccounts []*
 		database.UpstreamChannelClaude:      {},
 		database.UpstreamChannelKiro:        {},
 		database.UpstreamChannelOpenCode:    {},
+		database.UpstreamChannelVertex:      {},
+		database.UpstreamChannelBedrock:     {},
 	}
 	counts.total = len(rows)
 	for _, row := range rows {
@@ -1732,6 +1765,10 @@ func summarizeDashboardAccounts(rows []*database.AccountRow, runtimeAccounts []*
 			channel = database.UpstreamChannelKiro
 		} else if strings.EqualFold(upstreamType, auth.UpstreamOpenCode) {
 			channel = database.UpstreamChannelOpenCode
+		} else if strings.EqualFold(upstreamType, auth.UpstreamVertex) {
+			channel = database.UpstreamChannelVertex
+		} else if strings.EqualFold(upstreamType, auth.UpstreamBedrock) {
+			channel = database.UpstreamChannelBedrock
 		}
 		usingCredits := false
 		acc := runtimeByID[row.ID]
@@ -1751,6 +1788,10 @@ func summarizeDashboardAccounts(rows []*database.AccountRow, runtimeAccounts []*
 				channel = database.UpstreamChannelKiro
 			} else if acc.IsOpenCode() {
 				channel = database.UpstreamChannelOpenCode
+			} else if acc.IsVertex() {
+				channel = database.UpstreamChannelVertex
+			} else if acc.IsBedrock() {
+				channel = database.UpstreamChannelBedrock
 			}
 		}
 		perChannel := channelCounts[channel]
@@ -1884,6 +1925,15 @@ type accountResponse struct {
 	OpenCodeProtocolRules         []auth.OpenCodeProtocolRule `json:"opencode_protocol_rules,omitempty"`
 	OpenCodeCatalogModels         []string                    `json:"opencode_catalog_models,omitempty"`
 	OpenCodeUsage                 json.RawMessage             `json:"opencode_usage,omitempty"`
+	VertexAPI                     bool                        `json:"vertex_api,omitempty"`
+	VertexAuthKind                string                      `json:"vertex_auth_kind,omitempty"`
+	VertexProjectID               string                      `json:"vertex_project_id,omitempty"`
+	VertexClientEmail             string                      `json:"vertex_client_email,omitempty"`
+	VertexRegion                  string                      `json:"vertex_region,omitempty"`
+	BedrockAPI                    bool                        `json:"bedrock_api,omitempty"`
+	BedrockAuthKind               string                      `json:"bedrock_auth_kind,omitempty"`
+	BedrockAccessKeyID            string                      `json:"bedrock_access_key_id,omitempty"`
+	BedrockRegion                 string                      `json:"bedrock_region,omitempty"`
 	ClaudeBaseURL                 string                      `json:"claude_base_url,omitempty"`
 	AntigravityAuthKind           string                      `json:"antigravity_auth_kind,omitempty"`
 	AntigravityDeclaredModels     []string                    `json:"antigravity_declared_models,omitempty"`
@@ -6084,7 +6134,7 @@ func (h *Handler) commitAccountImportBatch(c *gin.Context, tokens []importToken,
 	var proxyOutcome importProxyOutcome
 	if settings.importProxies {
 		proxyCtx, proxyCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		outcome, err := h.registerImportedProxies(proxyCtx, tokens)
+		outcome, err := h.registerImportedProxies(proxyCtx, tokens, teamMemberID(c))
 		proxyCancel()
 		if err != nil {
 			message := "导入代理失败，未写入任何账号: " + err.Error()
@@ -6713,7 +6763,7 @@ type batchUpdateAccountsReq struct {
 
 func (h *Handler) accountOperationIdentity(id int64) (string, string) {
 	h.accountListCacheMu.RLock()
-	for _, channel := range []string{database.UpstreamChannelCodex, database.UpstreamChannelGrok, database.UpstreamChannelAntigravity, database.UpstreamChannelClaude, database.UpstreamChannelKiro, database.UpstreamChannelOpenCode} {
+	for _, channel := range []string{database.UpstreamChannelCodex, database.UpstreamChannelGrok, database.UpstreamChannelAntigravity, database.UpstreamChannelClaude, database.UpstreamChannelKiro, database.UpstreamChannelOpenCode, database.UpstreamChannelVertex} {
 		snapshot := h.accountListCache[channel]
 		if snapshot == nil {
 			continue
@@ -6798,6 +6848,28 @@ func (h *Handler) ListRecycleBinAccounts(c *gin.Context) {
 	if err != nil {
 		writeInternalError(c, err)
 		return
+	}
+	// 回收站是全站共享的软删除表，子管理只能看到自己名下的账号。
+	if memberID := teamMemberID(c); memberID != 0 {
+		scope, scopeErr := h.db.ListTeamAssetIDs(ctx, memberID)
+		if scopeErr != nil {
+			writeInternalError(c, scopeErr)
+			return
+		}
+		allowed := make(map[int64]struct{}, len(scope.AccountIDs))
+		for _, id := range scope.AccountIDs {
+			allowed[id] = struct{}{}
+		}
+		visible := make([]*database.AccountRow, 0, len(rows))
+		for _, row := range rows {
+			if row == nil {
+				continue
+			}
+			if _, ok := allowed[row.ID]; ok {
+				visible = append(visible, row)
+			}
+		}
+		rows = visible
 	}
 
 	accounts := make([]recycleBinAccountResponse, 0, len(rows))

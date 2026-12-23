@@ -10,6 +10,8 @@ import type { UpstreamChannel } from "@/types";
  * - Codex：`codex-color.svg`（白底圆角 + 紫蓝渐变 mark，即 Codex.Avatar）
  * - Grok：仅有 mono `grok.svg`（fill=currentColor，跟随文字色适配深浅主题）
  * - Antigravity：`antigravity-color.svg`（官方彩色 mark）
+ * - Vertex AI：`vertexai-color.svg`（Google Cloud Vertex AI 彩色 mark）
+ * - AWS Bedrock：`bedrock-color.svg`（AWS Bedrock 彩色 mark）
  */
 const ICON_URLS = import.meta.glob(
   [
@@ -19,6 +21,8 @@ const ICON_URLS = import.meta.glob(
     "../../node_modules/@lobehub/icons-static-svg/icons/claudecode-color.svg",
     "../../node_modules/@lobehub/icons-static-svg/icons/claude-color.svg",
     "../../node_modules/@lobehub/icons-static-svg/icons/kiro-color.svg",
+    "../../node_modules/@lobehub/icons-static-svg/icons/vertexai-color.svg",
+    "../../node_modules/@lobehub/icons-static-svg/icons/bedrock-color.svg",
   ],
   { eager: true, query: "?url", import: "default" },
 ) as Record<string, string>;
@@ -82,12 +86,14 @@ export default function ChannelLogo({
   className?: string;
   title?: string;
 }) {
-  if (channel === "codex" || channel === "antigravity" || channel === "claude" || channel === "kiro") {
+  if (channel === "codex" || channel === "antigravity" || channel === "claude" || channel === "kiro" || channel === "vertex" || channel === "bedrock") {
     const fileByChannel: Record<string, { file: string; alt: string }> = {
       codex: { file: "codex-color", alt: "Codex" },
       antigravity: { file: "antigravity-color", alt: "Antigravity" },
       claude: { file: "claude-color", alt: "Claude" },
       kiro: { file: "kiro-color", alt: "Kiro" },
+      vertex: { file: "vertexai-color", alt: "Vertex AI" },
+      bedrock: { file: "bedrock-color", alt: "AWS Bedrock" },
     };
     const meta = fileByChannel[channel];
     const src = URL_BY_FILE.get(meta.file);

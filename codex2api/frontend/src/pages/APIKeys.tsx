@@ -180,7 +180,7 @@ interface LimitsFormState {
 
 type ImageGenerationPolicy = "allow" | "strip" | "block";
 type ChatCompletionsPolicy = "inherit" | "allow" | "block";
-type UpstreamChannel = "auto" | "codex" | "grok" | "antigravity" | "claude" | "kiro" | "opencode";
+type UpstreamChannel = "auto" | "codex" | "grok" | "antigravity" | "claude" | "kiro" | "opencode" | "vertex" | "bedrock";
 
 // ScopeLimitFormState 是「该 Key × 某分组/账号」预算的一行表单（issue #439）。
 // 数值统一按字符串保存,空串表示不限,与其它限额字段一致。
@@ -726,6 +726,12 @@ export default function APIKeys() {
       kiro: t("apiKeys.limits.upstreamChannelKiro"),
       opencode: t("apiKeys.limits.upstreamChannelOpenCode", {
         defaultValue: "OpenCode",
+      }),
+      vertex: t("apiKeys.limits.upstreamChannelVertex", {
+        defaultValue: "Vertex AI",
+      }),
+      bedrock: t("apiKeys.limits.upstreamChannelBedrock", {
+        defaultValue: "AWS Bedrock",
       }),
     };
     return [

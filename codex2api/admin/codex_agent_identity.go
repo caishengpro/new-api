@@ -194,6 +194,7 @@ func (h *Handler) ImportCodexAgentIdentity(c *gin.Context) {
 		return
 	}
 
+	h.teamTagCreatedAccounts(c, []int64{id})
 	security.SecurityAuditLog("CODEX_AGENT_IDENTITY_ADDED", fmt.Sprintf("account_id=%d email=%s ip=%s", id, fields.Email, c.ClientIP()))
 	c.JSON(http.StatusOK, gin.H{
 		"message": i18n.ForRequest(c.Request, "成功导入 Agent Identity 账号"),
@@ -440,6 +441,7 @@ func (h *Handler) BatchImportCodexAgentIdentity(c *gin.Context) {
 		item.ID = id
 		items = append(items, item)
 		imported++
+		h.teamTagCreatedAccounts(c, []int64{id})
 	}
 
 	security.SecurityAuditLog("CODEX_AGENT_IDENTITY_FILE_IMPORTED", fmt.Sprintf("total=%d imported=%d ip=%s", len(req.Files), imported, c.ClientIP()))

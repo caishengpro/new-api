@@ -552,9 +552,13 @@ func (h *Handler) applyUpstreamChannelFilterWithGate(c *gin.Context, effectiveMo
 		return combine(kiroChannelAccountFilterWithGate(effectiveModel, gate))
 	case database.UpstreamChannelOpenCode:
 		return combine(openCodeChannelAccountFilterWithGate(effectiveModel, gate))
+	case database.UpstreamChannelVertex:
+		return combine(vertexChannelAccountFilterWithGate(effectiveModel, gate))
+	case database.UpstreamChannelBedrock:
+		return combine(bedrockChannelAccountFilterWithGate(effectiveModel, gate))
 	case database.UpstreamChannelCodex:
 		return func(account *auth.Account) bool {
-			if account == nil || account.IsGrokAPI() || account.IsAntigravityAPI() || account.IsClaudeOAuth() || account.IsKiro() || account.IsOpenCode() {
+			if account == nil || account.IsGrokAPI() || account.IsAntigravityAPI() || account.IsClaudeOAuth() || account.IsKiro() || account.IsOpenCode() || account.IsVertex() || account.IsBedrock() {
 				return false
 			}
 			return filter == nil || filter(account)
@@ -734,6 +738,12 @@ func relayAccountSupportsModel(account *auth.Account, model string) bool {
 	if account.IsOpenCode() {
 		return openCodeAccountSupportsModel(account, model)
 	}
+	if account.IsVertex() {
+		return auth.VertexAccountSupportsModel(account, model)
+	}
+	if account.IsBedrock() {
+		return auth.BedrockAccountSupportsModel(account, model)
+	}
 	if account.IsAntigravityAPI() {
 		if !account.AntigravityDispatchEnabled() {
 			return false
@@ -804,6 +814,12 @@ func (h *Handler) modelSupportedByAccountMapping(model string) bool {
 			return true
 		}
 		if account.IsOpenCode() && openCodeAccountSupportsModel(account, model) {
+			return true
+		}
+		if account.IsVertex() && auth.VertexAccountSupportsModel(account, model) {
+			return true
+		}
+		if account.IsBedrock() && auth.BedrockAccountSupportsModel(account, model) {
 			return true
 		}
 		mappedModel, ok := resolveAccountModelMapping(account, model)
@@ -1769,6 +1785,10 @@ func (h *Handler) logUsage(input *database.UsageLogInput) {
 					input.Channel = database.UpstreamChannelKiro
 				case acc.IsOpenCode():
 					input.Channel = database.UpstreamChannelOpenCode
+				case acc.IsVertex():
+					input.Channel = database.UpstreamChannelVertex
+				case acc.IsBedrock():
+					input.Channel = database.UpstreamChannelBedrock
 				}
 			}
 		}
@@ -9497,6 +9517,12 @@ func (h *Handler) applyCooldownForModel(account *auth.Account, statusCode int, b
 	if account.IsOpenCode() {
 		return applyOpenCodeCooldown(h.store, account, statusCode, body, resp, model)
 	}
+	if account.IsVertex() {
+		return applyVertexCooldown(h.store, account, statusCode, body, resp, model)
+	}
+	if account.IsBedrock() {
+		return applyBedrockCooldown(h.store, account, statusCode, body, resp, model)
+	}
 	// Antigravity 401 is recovered by RefreshAntigravityAccount. Do not apply
 	// Codex subscription/payment semantics. 429/503 carry Google's structured
 	// quota status instead, which sizes the per-(account, model) cooldown from
@@ -10241,6 +10267,12 @@ func (h *Handler) supportedModelIDsWithAccounts(models []string) []string {
 			}
 			if account.IsOpenCode() {
 				declared = OpenCodeAccountModelIDs(account)
+			}
+			if account.IsVertex() {
+				declared = auth.VertexAccountModelIDs(account)
+			}
+			if account.IsBedrock() {
+				declared = auth.BedrockAccountModelIDs(account)
 			}
 			// 未声明 models 白名单的 Grok 账号：补默认 Grok 模型集，让 grok-4.5 等
 			// 出现在 /v1/models（否则下游客户端拉不到可用的 Grok 模型名）。
